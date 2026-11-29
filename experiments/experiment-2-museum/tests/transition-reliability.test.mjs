@@ -1,5 +1,4 @@
-// Deferred native snapshots exercise real ownership semantics. This is not a
-// substitute for browser layout, touch, or visual snapshot checks.
+// Exercise both live chapter-layer animation ownership and native media snapshots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -25,7 +24,7 @@ function deferredTransition(update) {
   };
 }
 
-function harness({desktop = true, reduced = false, native = true} = {}) {
+function harness({desktop = true, reduced = false, layers = true} = {}) {
   const names = ['window', 'document', 'location', 'history', 'matchMedia', 'getComputedStyle', 'ResizeObserver', 'innerHeight', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'];
   const saved = names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   const ids = ['opening', 'life', 'field', 'network', 'legacy', 'archive'];
@@ -41,7 +40,19 @@ function harness({desktop = true, reduced = false, native = true} = {}) {
   });
   const doc = {getElementById: id => nodes[ids.indexOf(id)], querySelector: () => modal || null,
     documentElement: {dataset: {}, scrollHeight: ids.length * 800}, fonts: {ready: Promise.resolve()}};
-  if (native) doc.startViewTransition = update => { const transition = deferredTransition(update); transitions.push(transition); return transition; };
+  doc.startViewTransition = () => assert.fail('chapter turns must leave document controls live');
+  for (const node of nodes) {
+    node.dataset = {};
+    const properties = new Map();
+    node.style = {setProperty:(name, value)=>properties.set(name,value), removeProperty:name=>properties.delete(name), getPropertyValue:name=>properties.get(name)};
+    if (layers) node.getAnimations = () => {
+      if (node.dataset.chapterLayer !== 'outgoing') return [];
+      let finish;
+      const finished = new Promise(resolve => { finish = resolve; });
+      transitions.push({finish, node});
+      return [{animationName:'chapter-layer-push-out',finished}];
+    };
+  }
   const location = {hash: ''};
   const globals = {
     window: {addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name),
@@ -55,7 +66,7 @@ function harness({desktop = true, reduced = false, native = true} = {}) {
       }
       return media.get(query);
     },
-    getComputedStyle: () => ({overflowY: 'visible'}),
+    getComputedStyle: node => ({overflowY: node.overflowY || 'visible'}),
     ResizeObserver: class {observe() {} disconnect() {}}, innerHeight: 800, performance: {now: () => clock},
     requestAnimationFrame: callback => { frames.set(++serial, callback); return serial; }, cancelAnimationFrame: id => frames.delete(id)
   };
@@ -90,19 +101,16 @@ async function withHarness(options, run) {
   try { await run(h); await flushMicrotasks(); } finally { h.dispose(); }
 }
 
-test('deferred A→B commits, URL, direction, and focus belong only to the latest chapter', async () => {
+test('a replacement turn preserves committed history and focuses only the latest chapter', async () => {
   await withHarness({}, async h => {
     const a = h.nav.go(3, {historyMode: 'push', focus: true});
     const b = h.nav.go(1, {historyMode: 'push', focus: true});
-    assert.equal(h.transitions[0].skipped, 1);
-    assert.equal(h.doc.documentElement.dataset.navDirection, 'forward', 'direction compares with committed opening, not pending chapter 3');
-    h.transitions[0].commit();
-    assert.deepEqual(h.scrolls, []);
-    h.transitions[1].commit();
+    assert.equal(h.transitions[0].node.dataset.chapterLayer, undefined);
+    assert.equal(h.doc.documentElement.dataset.navDirection, 'back', 'direction is relative to the immediately committed chapter');
     assert.equal(await a, false); assert.equal(await b, true);
     h.flushFrames();
-    assert.deepEqual(h.scrolls.map(item => item.id), ['life']);
-    assert.deepEqual(h.historyCalls, [{method: 'pushState', hash: '#life'}]);
+    assert.deepEqual(h.scrolls.map(item => item.id), ['network','life']);
+    assert.deepEqual(h.historyCalls, [{method: 'pushState', hash: '#network'}, {method: 'pushState', hash: '#life'}]);
     assert.deepEqual(h.focused, [{id: 'life', preventScroll: true}]);
     h.transitions[0].finish(); await flushMicrotasks();
     assert.equal(h.doc.documentElement.dataset.transitionKind, 'chapter', 'old cleanup cannot remove the current owner metadata');
@@ -113,42 +121,77 @@ test('deferred A→B commits, URL, direction, and focus belong only to the lates
 
 test('a newer navigation cancels heading focus already queued by a completed commit', async () => {
   await withHarness({}, async h => {
-    const first = h.nav.go(1, {focus: true}); h.transitions[0].commit();
+    const first = h.nav.go(1, {focus: true});
     assert.equal(await first, true); assert.equal(h.frames.size, 1);
     const next = h.nav.go(2, {focus: true});
     h.flushFrames(); assert.deepEqual(h.focused, []);
-    h.transitions[1].commit(); assert.equal(await next, true);
+    assert.equal(await next, true);
     h.flushFrames(); assert.deepEqual(h.focused.map(item => item.id), ['field']);
     h.transitions.forEach(transition => transition.finish());
   });
 });
 
-test('ready rejection does not lose a valid update and update rejection returns a safe false', async () => {
+test('outgoing FLIP preserves the previously visible part and both layers must settle', async () => {
   await withHarness({}, async h => {
-    const result = h.nav.go(1);
-    h.transitions[0].rejectReady(); h.transitions[0].commit(); h.transitions[0].finish();
-    assert.equal(await result, true);
-    const failed = h.nav.go(2); h.transitions[1].rejectUpdate();
-    assert.equal(await failed, false); await flushMicrotasks();
-    assert.deepEqual(h.doc.documentElement.dataset, {});
-    assert.deepEqual(h.scrolls.map(item => item.id), ['life']);
+    const [outgoing,incoming] = h.nodes;
+    let finishIncoming;
+    incoming.getAnimations = () => [
+      {animationName:'chapter-layer-push-in',finished:new Promise(resolve=>{finishIncoming=resolve})},
+      {animationName:'unrelated-ambient-motion',finished:new Promise(()=>{})}
+    ];
+    h.moveViewport(140, 'scroll'); h.flushFrames();
+    await h.nav.go(1);
+    assert.equal(outgoing.style.getPropertyValue('--chapter-anchor-y'),'660px');
+    assert.equal(outgoing.dataset.chapterLayer,'outgoing');
+    assert.equal(incoming.dataset.chapterLayer,'incoming');
+    h.transitions[0].finish(); await flushMicrotasks();
+    assert.equal(incoming.dataset.chapterLayer,'incoming');
+    finishIncoming(); await flushMicrotasks();
+    assert.equal(outgoing.style.getPropertyValue('--chapter-anchor-y'),undefined);
+    assert.deepEqual(outgoing.dataset,{}); assert.deepEqual(incoming.dataset,{});
+    assert.deepEqual(h.doc.documentElement.dataset,{});
   });
+});
+
+test('native scrolling during a live turn reconciles the settled position and hash', async () => {
+  await withHarness({}, async h => {
+    await h.nav.go(1);
+    h.advance(500); h.moveViewport(4000, 'scroll'); h.flushFrames();
+    assert.equal(location.hash,'#life');
+    h.transitions[0].finish(); await flushMicrotasks(); h.flushFrames();
+    assert.equal(location.hash,'#archive');
+    assert.equal(h.render().active,5);
+  });
+});
+
+test('native media snapshots handle both ready and update rejection', async () => {
+  const jobs = [];
+  const doc = {documentElement:{dataset:{}},startViewTransition(update) { const job=deferredTransition(update); jobs.push(job); return job; }};
+  const coordinator = createTransitionCoordinator(() => doc);
+  const updates = [];
+  const first = coordinator.runTransition({kind:'media',update:()=>updates.push('image')});
+  jobs[0].rejectReady(); jobs[0].commit(); jobs[0].finish();
+  assert.equal(await first.finished,true);
+  const second = coordinator.runTransition({kind:'artifact',update:()=>updates.push('artifact')});
+  jobs[1].rejectUpdate(); assert.equal(await second.finished,false);
+  assert.deepEqual(updates,['image']);
+  assert.deepEqual(doc.documentElement.dataset,{});
 });
 
 test('explicit cancellation settles pending callers and cannot later scroll or focus', async () => {
   await withHarness({}, async h => {
     const result = h.nav.go(1, {focus: true});
     h.nav.cancelPending(); assert.equal(await result, false);
-    h.transitions[0].commit(); h.transitions[0].finish();
+    h.transitions[0].finish();
     await flushMicrotasks(); h.flushFrames();
-    assert.deepEqual(h.scrolls, []); assert.deepEqual(h.focused, []);
+    assert.deepEqual(h.scrolls.map(item => item.id), ['life']); assert.deepEqual(h.focused, []);
     h.wheel(); assert.equal(h.transitions.length, 2, 'cancellation releases the lock immediately');
-    h.transitions[1].commit(); h.transitions[1].finish();
+    h.transitions[1].finish();
   });
 });
 
 for (const change of ['free', 'mobile', 'reduced', 'unmount']) {
-  test(`${change} cancels a captured but uncommitted chapter`, async () => {
+  test(`${change} releases live chapter layers without restoring the previous chapter`, async () => {
     await withHarness({}, async h => {
       const result = h.nav.go(1, {focus: true});
       if (change === 'free') { h.nav.setGuided(false); h.render(); }
@@ -156,23 +199,98 @@ for (const change of ['free', 'mobile', 'reduced', 'unmount']) {
       if (change === 'reduced') h.setMedia('prefers-reduced-motion', true);
       if (change === 'unmount') h.unmount();
       assert.equal(await result, false);
-      h.transitions[0].commit(); h.transitions[0].finish();
+      h.transitions[0].finish();
       await flushMicrotasks(); h.flushFrames();
-      assert.deepEqual(h.scrolls, []); assert.deepEqual(h.focused, []);
+      assert.deepEqual(h.scrolls.map(item => item.id), ['life']); assert.deepEqual(h.focused, []);
       assert.deepEqual(h.doc.documentElement.dataset, {});
     });
   });
 }
 
-test('a continuous wheel gesture turns once; a subsequent wheel gesture turns again', async () => {
+test('a decaying or steady wheel gesture turns once, including the tail after animation', async () => {
+  for (const steady of [false,true]) {
+    await withHarness({}, async h => {
+      h.wheel({deltaY: 85});
+      const first = h.transitions[0];
+      for (let i = 1; i <= 120; i++) {
+        h.advance(16);
+        if (i === 48) { first.finish(); await flushMicrotasks(); }
+        const deltaY = steady ? 85 : Math.round(85 * Math.exp(-i * .012));
+        assert.equal(h.wheel({deltaY}).prevented, true);
+      }
+      assert.equal(h.transitions.length, 1);
+      h.advance(240); h.wheel();
+      assert.equal(h.transitions.length, 2);
+      h.transitions[1].finish();
+      assert.deepEqual(h.scrolls.map(item => item.id), ['life', 'field']);
+      await flushMicrotasks(); h.flushFrames();
+      assert.deepEqual(h.focused, [], 'wheel navigation never steals focus');
+    });
+  }
+});
+
+test('wheel waits for the chapter layers to finish, while a directory choice can interrupt', async () => {
   await withHarness({}, async h => {
-    h.wheel(); h.transitions[0].commit();
-    for (let i = 0; i < 3; i++) { h.advance(100); assert.equal(h.wheel().prevented, true); assert.equal(h.transitions.length, 1); }
-    h.advance(90); h.wheel(); assert.equal(h.transitions.length, 1, 'the momentum tail stays in the current chapter');
-    h.advance(200); h.wheel(); assert.equal(h.transitions.length, 2);
-    h.transitions[1].commit(); h.transitions.forEach(transition => transition.finish());
-    assert.deepEqual(h.scrolls.map(item => item.id), ['life', 'field']);
-    await flushMicrotasks(); h.flushFrames(); assert.deepEqual(h.focused, [], 'wheel navigation never steals focus');
+    h.wheel();
+    const first = h.transitions[0];
+    h.advance(1500); h.wheel();
+    assert.equal(h.transitions.length, 1, 'a fresh wheel burst cannot truncate an unfinished animation');
+    h.key('PageDown');
+    assert.equal(h.transitions.length, 1, 'the keyboard obeys the same animation lock');
+    const explicit = h.nav.go(4, {historyMode: 'push', focus: true});
+    assert.equal(first.node.dataset.chapterLayer, undefined);
+    h.transitions[1].finish(); first.finish();
+    assert.equal(await explicit, true);
+    assert.equal(location.hash, '#legacy');
+  });
+});
+
+test('small pixel nudges reset on idle and accumulate only toward a single direction', async () => {
+  for (const options of [{reduced:true}, {layers:false}]) {
+    await withHarness(options, async h => {
+      for (const deltaY of [12,20,32]) { h.wheel({deltaY}); h.advance(250); }
+      assert.deepEqual(h.scrolls, []);
+      for (let i = 0; i < 3; i++) { h.wheel({deltaY:20}); h.advance(16); }
+      assert.deepEqual(h.scrolls, []);
+      h.wheel({deltaY:-12}); h.advance(16); h.wheel({deltaY:20});
+      assert.deepEqual(h.scrolls, []);
+      h.advance(16); h.wheel({deltaY:48});
+      assert.deepEqual(h.scrolls.map(item => item.id), ['life']);
+      h.advance(220); h.wheel({deltaMode:1,deltaY:1});
+      assert.deepEqual(h.scrolls.map(item => item.id), ['life','field']);
+    });
+  }
+});
+
+test('a fully visible short chapter can turn despite a small layout offset', async () => {
+  await withHarness({layers:false}, async h => {
+    await h.nav.go(2, {instant:true});
+    h.moveViewport(1596, 'resize');
+    h.advance(250); h.wheel();
+    assert.deepEqual(h.scrolls.map(item => item.id), ['field','network']);
+  });
+});
+
+test('reading steps preserve precision, bound pixel bursts, and wait at the chapter edge', async () => {
+  await withHarness({layers:false}, async h => {
+    h.nodes[1].getBoundingClientRect = () => ({top: 1300 - window.scrollY});
+    h.wheel({deltaY:12}); assert.equal(window.scrollY, 12);
+    h.wheel({deltaY:600}); assert.ok(window.scrollY > 100 && window.scrollY < 250);
+    for (let i = 0; i < 8; i++) { h.advance(30); h.wheel({deltaY:600}); }
+    assert.equal(window.scrollY, 500); assert.deepEqual(h.scrolls, []);
+    h.advance(250); h.wheel(); assert.equal(h.scrolls[0].id, 'life');
+  });
+});
+
+test('scrolling a nested index cannot spend its remaining momentum on chapter navigation', async () => {
+  await withHarness({layers:false}, async h => {
+    const panel = {overflowY:'auto',clientHeight:240,scrollHeight:320,scrollTop:0,closest:()=>null,
+      scrollBy({top}) {this.scrollTop += top;}};
+    h.wheel({target:panel,deltaY:12}); assert.equal(panel.scrollTop, 12);
+    for(let i=0;i<12;i++) {h.advance(16); h.wheel({target:panel,deltaY:80});}
+    assert.equal(panel.scrollTop, 80);
+    h.wheel(); assert.deepEqual(h.scrolls, []);
+    h.advance(250); h.wheel(); assert.equal(h.scrolls[0].id, 'life');
   });
 });
 
@@ -180,7 +298,7 @@ test('Escape does not interrupt chapter navigation or switch reading modes', asy
   await withHarness({}, async h => {
     const result = h.nav.go(1);
     h.key('Escape');
-    h.transitions[0].commit(); h.transitions[0].finish();
+    h.transitions[0].finish();
     assert.equal(await result, true);
     assert.equal(h.render().guided, true);
   });
@@ -211,10 +329,10 @@ test('subpixel layout shifts preserve the current chapter and its full archive l
 
 test('modal opened before the focus frame retains focus and reduced/fallback navigation remains usable', async () => {
   await withHarness({}, async h => {
-    const result = h.nav.go(1, {focus: true}); h.transitions[0].commit(); await result;
+    const result = h.nav.go(1, {focus: true}); await result;
     h.setModal(true); h.flushFrames(); assert.deepEqual(h.focused, []); h.transitions[0].finish();
   });
-  for (const options of [{reduced: true}, {native: false}]) {
+  for (const options of [{reduced: true}, {layers: false}]) {
     await withHarness(options, async h => {
       assert.equal(await h.nav.go(1, {focus: true}), true);
       h.flushFrames(); assert.deepEqual(h.focused.map(item => item.id), ['life']);
@@ -227,9 +345,9 @@ test('shared coordinator invalidates foreign work and owns metadata without touc
   const jobs = [], doc = {documentElement: {dataset: {}}, startViewTransition(update) { const job = deferredTransition(update); jobs.push(job); return job; }};
   const coordinator = createTransitionCoordinator(() => doc);
   const updates = []; let cancelled = 0;
-  const chapter = coordinator.runTransition({kind: 'chapter', direction: 'forward', update: () => updates.push('chapter'), onCancel: () => cancelled++});
+  const media = coordinator.runTransition({kind: 'media', update: () => updates.push('media'), onCancel: () => cancelled++});
   const artifact = coordinator.runTransition({kind: 'artifact', update: () => updates.push('artifact')});
-  assert.equal(cancelled, 1); assert.equal(await chapter.committed, false);
+  assert.equal(cancelled, 1); assert.equal(await media.committed, false);
   jobs[0].commit(); jobs[0].finish(); jobs[1].commit();
   assert.equal(await artifact.committed, true); assert.deepEqual(updates, ['artifact']);
   await flushMicrotasks(); assert.deepEqual(doc.documentElement.dataset, {transitionKind: 'artifact'});
@@ -242,34 +360,33 @@ test('synchronous native failure falls back once and no-animation update excepti
   const doc = {documentElement: {dataset: {}}, startViewTransition() { throw new Error('Unsupported'); }};
   const coordinator = createTransitionCoordinator(() => doc);
   let updates = 0;
-  const fallback = coordinator.runTransition({kind: 'chapter', update: () => updates++});
+  const fallback = coordinator.runTransition({kind: 'media', update: () => updates++});
   assert.equal(await fallback.committed, true); assert.equal(await fallback.finished, true); assert.equal(updates, 1);
   const failed = coordinator.runTransition({kind: 'artifact', animate: false, update() { throw new Error('Commit failed'); }});
   assert.equal(await failed.committed, false); assert.equal(await failed.finished, false);
   assert.deepEqual(doc.documentElement.dataset, {});
 });
 
-
 test('Back/Forward restoration immediately supersedes a pending visual navigation', async () => {
   await withHarness({}, async h => {
     const pending = h.nav.go(3, {historyMode: 'push', focus: true});
     h.restoreHash('#field');
     assert.equal(await pending, false);
-    h.transitions[0].commit(); h.transitions[0].finish();
+    h.transitions[0].finish();
     await flushMicrotasks(); h.flushFrames();
-    assert.deepEqual(h.scrolls, [{id: 'field', behavior: 'instant', block: 'start'}]);
-    assert.deepEqual(h.historyCalls, [], 'restoration does not write another history entry');
+    assert.deepEqual(h.scrolls.map(item=>item.id), ['network','field']);
+    assert.deepEqual(h.historyCalls, [{method:'pushState',hash:'#network'}], 'restoration does not write another history entry');
     assert.deepEqual(h.focused, [], 'restoration does not steal focus');
   });
 });
 
 test('mode cancellation after commit stops remaining decoration/focus without rolling back content', async () => {
   await withHarness({}, async h => {
-    const result = h.nav.go(1, {focus: true}); h.transitions[0].commit();
+    const result = h.nav.go(1, {focus: true});
     assert.equal(await result, true);
     h.nav.setGuided(false); h.render();
     h.transitions[0].finish(); await flushMicrotasks(); h.flushFrames();
-    assert.equal(h.transitions[0].skipped, 1);
+    assert.equal(h.transitions[0].node.dataset.chapterLayer, undefined);
     assert.deepEqual(h.scrolls.map(item => item.id), ['life']);
     assert.deepEqual(h.focused, []);
     assert.equal(h.wheel().prevented, false, 'free reading immediately restores native wheel scrolling');
@@ -282,7 +399,6 @@ test('mode cancellation after commit stops remaining decoration/focus without ro
   });
 });
 
-
 function modalFixture() {
   const callbacks = new Set();
   return {addEventListener: (_, callback) => callbacks.add(callback), removeEventListener: (_, callback) => callbacks.delete(callback),
@@ -292,7 +408,7 @@ function modalFixture() {
 test('chapter-menu closure after commit still delivers requested heading focus', async () => {
   await withHarness({}, async h => {
     const menu = modalFixture(); h.setModal(menu);
-    const result = h.nav.go(1, {focus: true}); h.transitions[0].commit();
+    const result = h.nav.go(1, {focus: true});
     assert.equal(await result, true);
     assert.equal(h.frames.size, 0); assert.equal(menu.listeners, 1);
     h.setModal(false); menu.close(); h.flushFrames();
@@ -305,7 +421,7 @@ test('a new or reopened modal never loses focus to a closing menu navigation', a
   for (const reopened of [false, true]) {
     await withHarness({}, async h => {
       const menu = modalFixture(); h.setModal(menu);
-      const result = h.nav.go(1, {focus: true}); h.transitions[0].commit(); await result;
+      const result = h.nav.go(1, {focus: true}); await result;
       h.setModal(reopened ? menu : modalFixture()); menu.close(); h.flushFrames();
       assert.deepEqual(h.focused, []); assert.equal(menu.listeners, 0);
       h.transitions[0].finish();
@@ -316,12 +432,12 @@ test('a new or reopened modal never loses focus to a closing menu navigation', a
 test('newer navigation removes a pending menu-close focus listener', async () => {
   await withHarness({}, async h => {
     const menu = modalFixture(); h.setModal(menu);
-    const first = h.nav.go(1, {focus: true}); h.transitions[0].commit(); await first;
+    const first = h.nav.go(1, {focus: true}); await first;
     assert.equal(menu.listeners, 1);
     h.setModal(false);
     const next = h.nav.go(2, {focus: true});
     assert.equal(menu.listeners, 0); menu.close();
-    h.transitions[1].commit(); await next; h.flushFrames();
+    await next; h.flushFrames();
     assert.deepEqual(h.focused.map(item => item.id), ['field']);
     h.transitions.forEach(transition => transition.finish());
   });

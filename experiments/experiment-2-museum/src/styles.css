@@ -33,14 +33,6 @@ dialog.chapter-menu{border:0;margin:0;width:100%;height:100svh;max-width:none;ma
 
 /* A finite page-cut transition; content remains normal HTML and free reading opts out. */
 .masthead{view-transition-name:exhibition-header}.reading-rail{view-transition-name:exhibition-rail}
-html[data-transition-kind=chapter]::view-transition-old(root){animation:chapterRecede .32s cubic-bezier(.65,0,.2,1) both;mix-blend-mode:normal}
-html[data-transition-kind=chapter]::view-transition-new(root){animation:chapterUncover .32s cubic-bezier(.65,0,.2,1) both;mix-blend-mode:normal}
-@keyframes chapterRecede{to{transform:translateY(-3vh);opacity:0}}
-@keyframes chapterUncover{from{opacity:0;transform:translateY(3vh)}to{opacity:1;transform:translateY(0)}}
-html[data-transition-kind=chapter][data-nav-direction=back]::view-transition-old(root){animation-name:chapterRecedeBack}
-html[data-transition-kind=chapter][data-nav-direction=back]::view-transition-new(root){animation-name:chapterUncoverBack}
-@keyframes chapterRecedeBack{to{transform:translateY(3vh);opacity:0}}
-@keyframes chapterUncoverBack{from{opacity:0;transform:translateY(-3vh)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation:none!important}}
 /* Second-pass reading improvements and chapter-specific spatial identities. */
 .life-source,.moment-panel .source-note,.life-thesis small{color:#66695f}.life-timeline [role=tab]{color:#62685f}.terrain-disclosure{font-size:10px;color:#b8ac98}.life-source{font-size:11px}

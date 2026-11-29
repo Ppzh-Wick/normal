@@ -3,6 +3,9 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {runTransition} from './transitionCoordinator.js';
 import {writeExhibitionHash} from './exhibitionLocation.js';
 
+const WHEEL_IDLE_MS = 180;
+const TURN_DISTANCE_PX = 64;
+
 export function useMedia(query) {
   const [value, set] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
   useEffect(() => {
@@ -21,10 +24,11 @@ export default function useExhibition(ids) {
   const [guided, setGuidedState] = useState(true);
   const [long, setLong] = useState(false);
   const index = useRef(0), locked = useRef(0);
-  const wheel = useRef({sum: 0, last: 0, gesture: null});
+  const wheel = useRef(null);
   const mode = useRef(true), preferences = useRef({desktop, reduced, guided});
   const transitionRef = useRef(null), navigationGeneration = useRef(0), focusFrame = useRef(0);
   const focusWaitCleanup = useRef(null);
+  const syncWhenSettled = useRef(null);
   mode.current = guided && desktop;
   preferences.current = {desktop, reduced, guided};
 
@@ -40,8 +44,9 @@ export default function useExhibition(ids) {
     transitionRef.current?.cancel();
     transitionRef.current = null;
     clearPendingFocus();
+    syncWhenSettled.current = null;
     locked.current = 0;
-    wheel.current = {sum: 0, last: 0, gesture: null};
+    wheel.current = null;
   }, [clearPendingFocus]);
 
   const setGuided = useCallback(value => {
@@ -81,14 +86,17 @@ export default function useExhibition(ids) {
 
     const session = runTransition({
       kind: 'chapter',
+      outgoing: document.getElementById(ids[previous]),
+      incoming: el,
       direction: i > previous ? 'forward' : 'back',
       animate,
       onCancel() {
         if (generation !== navigationGeneration.current) return;
         navigationGeneration.current += 1;
+        transitionRef.current = null;
         clearPendingFocus();
         locked.current = 0;
-        wheel.current = {sum: 0, last: 0, gesture: null};
+        wheel.current = null;
       },
       update() {
         if (generation !== navigationGeneration.current || el.isConnected === false) return false;
@@ -106,7 +114,17 @@ export default function useExhibition(ids) {
         return true;
       }
     });
-    transitionRef.current = session;
+    // A wheel or held navigation key wait for the live chapter layers to finish.
+    // A directory click goes directly through go() and may interrupt them.
+    if (session.playing) {
+      transitionRef.current = session;
+      session.finished.then(() => {
+        if (transitionRef.current !== session) return;
+        transitionRef.current = null;
+        syncWhenSettled.current?.();
+        syncWhenSettled.current = null;
+      });
+    }
     const isLatest = () => generation === navigationGeneration.current && session.isCurrent();
     return session.committed.then(committed => {
       if (!committed) {
@@ -115,7 +133,7 @@ export default function useExhibition(ids) {
       }
       if (!isLatest()) return false;
       if (focus) {
-        // A menu may still be closing when the snapshot commit settles. Wait
+        // A menu may still be closing when the navigation commit settles. Wait
         // only for the modal that initiated this navigation, never a new one.
         let sourceClosed = !sourceModal;
         const queueFocus = () => {
@@ -162,6 +180,9 @@ export default function useExhibition(ids) {
     let scrollFrame = 0, restoreFrame = 0, settleTimer = 0, disposed = false;
     const sync = () => {
       if (disposed || restoreFrame || performance.now() < locked.current) return;
+      // Only the settled sections expose their real geometry. Native Home/End,
+      // scrollbar dragging and resizing during the turn must still be reconciled.
+      if (transitionRef.current) { syncWhenSettled.current = scheduleSync; return; }
       const i = derive();
       const changed = index.current !== i;
       index.current = i;
@@ -189,43 +210,54 @@ export default function useExhibition(ids) {
       const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
       if (!d) return;
       const direction = Math.sign(d), now = performance.now();
-      const input = wheel.current, magnitude = Math.abs(d), gap = now - input.last;
-      const sameGesture = gap < 160;
-      const turnAge = now - input.turnedAt, steady = magnitude >= (input.lastMagnitude || 0) * .98;
-      const renewedPulse = turnAge >= 460 &&
-        ((gap >= 45 && magnitude >= 8 && steady) ||
-         (turnAge >= 850 && magnitude >= 12 && steady) ||
-         (direction === -input.direction && magnitude >= 24) ||
-         (magnitude >= Math.max(24, (input.lastMagnitude || 0) * 1.8)));
-      const remember = gesture => {
-        wheel.current = {sum: 0, last: now, gesture, turnedAt: now, direction, lastMagnitude: magnitude};
-      };
-      const hold = () => {
-        e.preventDefault();
-        if (input.gesture) { input.last = now; input.lastMagnitude = magnitude; }
-      };
-      if (now < locked.current || (input.gesture === 'chapter' && sameGesture && !renewedPulse)) {
-        hold();
+      const magnitude = Math.abs(d);
+      // Line-mode input comes from discrete wheel steps. Precision touchpads
+      // report CSS pixels and need more movement to establish intent.
+      const intent = e.deltaMode === 1 ? 16 : TURN_DISTANCE_PX;
+      let gesture = wheel.current;
+      const afterPause = !gesture || now - gesture.last >= WHEEL_IDLE_MS;
+      if (afterPause || direction !== gesture.direction) {
+        let distance = 0;
+        if (!afterPause && gesture.consumed) {
+          // Ignore a tiny bounce at the end of a swipe. Deliberate movement
+          // back the other way can start a turn even without a quiet gap.
+          distance = gesture.reverseDistance;
+          gesture.reverseDistance += magnitude;
+          if (gesture.reverseDistance < intent) {
+            gesture.last = now;
+            e.preventDefault();
+            return;
+          }
+        }
+        gesture = {direction, distance, reverseDistance: 0, consumed: false, panel: null};
+        wheel.current = gesture;
+      }
+      gesture.last = now;
+      gesture.reverseDistance = 0;
+      e.preventDefault();
+      if (transitionRef.current || gesture.consumed) {
+        gesture.consumed = true;
         return;
       }
-      // Nested reading areas keep their own scroll and may not spill one
-      // physical input into document scrolling or a new chapter.
+
+      // Preserve fine input one-to-one while giving large pixel bursts a
+      // readable maximum step. Explicit page-mode wheel commands retain a page.
+      const readingStep = height => e.deltaMode === 2 ? magnitude : Math.min(magnitude, height * .22);
       for (let node = e.target; node && node !== el && node !== document.body && node !== document.documentElement; node = node.parentElement) {
         if (!/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)) continue;
         const remaining = direction > 0 ? node.scrollHeight - node.clientHeight - node.scrollTop : node.scrollTop;
         if (remaining <= 1) continue;
-        e.preventDefault();
-        node.scrollBy({top: direction * Math.min(magnitude, remaining), behavior: 'instant'});
-        remember(magnitude >= remaining - 1 ? 'panel-edge' : 'panel');
+        const step = Math.min(readingStep(node.clientHeight), remaining);
+        node.scrollBy({top: direction * step, behavior: 'instant'});
+        gesture.panel = node;
+        gesture.consumed = step >= remaining - 1;
         return;
       }
-      if (sameGesture && input.direction === direction) {
-        if (input.gesture === 'panel') {
-          e.preventDefault(); remember('panel-edge'); return;
-        }
-        if ((input.gesture === 'panel-edge' || input.gesture === 'edge') && !renewedPulse) {
-          hold(); return;
-        }
+      // A gesture that started inside a list may finish there without also
+      // moving the document when its last events land outside the list.
+      if (gesture.panel) {
+        gesture.consumed = true;
+        return;
       }
       const top = window.scrollY;
       const start = el.getBoundingClientRect().top + top;
@@ -236,35 +268,36 @@ export default function useExhibition(ids) {
       const first = Math.max(0, Math.min(start, max));
       const last = Math.max(first, Math.min(chapterEnd - innerHeight, max));
       const room = direction > 0 ? last - top : top - first;
-      e.preventDefault();
-      if (room > 1) {
-        window.scrollTo({top: top + direction * Math.min(magnitude, room), behavior: 'instant'});
-        // A wheel event reaching the edge is still part of reading, not a turn.
-        remember(magnitude >= room - 1 ? 'edge' : null);
+      // A short chapter can sit a few pixels below the top after fonts load.
+      // Aligning those pixels is not another page of content to read.
+      if (last - first > 1 && room > 1) {
+        const step = Math.min(readingStep(innerHeight), room);
+        window.scrollTo({top: top + direction * step, behavior: 'instant'});
+        gesture.consumed = step >= room - 1;
         return;
       }
+      gesture.distance += magnitude;
       const adjacentId = ids[i + direction];
-      if (!adjacentId) { remember('edge'); return; }
-      const sum = input.gesture === null && sameGesture && Math.sign(input.sum) === direction ? input.sum + d : d;
-      wheel.current = {sum, last: now, gesture: null};
-      if (e.deltaMode !== 0 || Math.abs(sum) >= 18 || (gap >= 45 && magnitude >= 12)) {
-        if (direction < 0) {
-          const prev = document.getElementById(adjacentId);
-          const prevStart = prev ? prev.getBoundingClientRect().top + top : first;
-          // Reverse into the final readable view, not the start of a long chapter.
-          go(i - 1, {pageTop: Math.max(0, prevStart, first - innerHeight)});
-        } else {
-          go(i + 1);
-        }
-        remember('chapter');
+      if (!adjacentId || gesture.distance < intent) return;
+      if (direction < 0) {
+        const prev = document.getElementById(adjacentId);
+        const prevStart = prev ? prev.getBoundingClientRect().top + top : first;
+        // Reverse into the final readable view, not the start of a long chapter.
+        go(i - 1, {pageTop: Math.max(0, prevStart, first - innerHeight)});
+      } else {
+        go(i + 1);
       }
+      // go() clears obsolete input. Retain this gesture across the commit so
+      // its momentum cannot skip the incoming chapter or scroll past its title.
+      gesture.consumed = true;
+      wheel.current = gesture;
     };
     const key = e => {
       if (!mode.current || document.querySelector('dialog:modal')) return;
       if (e.target.closest('dialog,input,textarea,select,button,a,svg,[data-scroll-lock]')) return;
       const direction = {PageDown: 1, ArrowDown: 1, PageUp: -1, ArrowUp: -1}[e.key];
       if (!direction) return;
-      if (e.repeat || performance.now() < locked.current) { e.preventDefault(); return; }
+      if (e.repeat || transitionRef.current || performance.now() < locked.current) { e.preventDefault(); return; }
       const i = derive(), el = document.getElementById(ids[i]);
       if (!el) return;
       const r = el.getBoundingClientRect();

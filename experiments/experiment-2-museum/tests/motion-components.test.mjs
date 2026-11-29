@@ -19,7 +19,13 @@ test('new finite effects retain explicit reduced-motion and mobile branches',()=
 });
 test('folio animation uses bounded transforms and leaves media transitions separate',()=>{
  const css=read('src/motion.css');
- assert.match(css,/animation-duration:\.56s/);assert.match(css,/translateY\(100%\)/);assert.match(css,/translateY\(-100%\)/);
+ assert.match(css,/--chapter-travel:\s*clamp\([^)]*px,\s*[^)]*vh,\s*[^)]*px\)/);
+ assert.match(css,/data-chapter-layer="incoming"[^}]+z-index: 2;[^}]+chapter-layer-push-in/s);
+ assert.match(css,/data-nav-direction=back[^}]+data-chapter-layer="outgoing"[^}]+z-index: 2;[^}]+chapter-layer-pop-out/s);
+ assert.match(css,/translateY\(calc\(var\(--chapter-anchor-y, 0px\) \+ var\(--chapter-underlay\)\)\)/);
+ assert.doesNotMatch(css,/data-transition-kind=chapter[^{}]*::view-transition/);
+ assert.match(css,/animation-duration:\s*var\(--chapter-duration\)/);
+ assert.doesNotMatch(css,/translateY\(-?100%\)/);
  assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/data-transition-kind=media/);
  assert.doesNotMatch(css,/\binfinite\b|filter:\s*blur|will-change/);
 });

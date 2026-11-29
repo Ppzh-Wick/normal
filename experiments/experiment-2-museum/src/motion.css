@@ -1,20 +1,52 @@
-/* V7: a directional folio turn. Native snapshots are moved as flat layers;
-   chapter switching never blurs two pages into an unreadable composite. */
-html[data-transition-kind=chapter]{--folio-ease:cubic-bezier(.22,.75,.16,1)}
-html[data-transition-kind=chapter]::view-transition-group(root){animation-duration:.56s;overflow:hidden}
-html[data-transition-kind=chapter]::view-transition-old(root){animation:folio-out .56s var(--folio-ease) both;mix-blend-mode:normal;z-index:1}
-html[data-transition-kind=chapter]::view-transition-new(root){animation:folio-in .56s var(--folio-ease) both;mix-blend-mode:normal;z-index:2;box-shadow:0 -12px 0 #f19372,0 -40px 0 #1c3280}
-html[data-transition-kind=chapter][data-nav-direction=back]::view-transition-old(root){animation-name:folio-out-back}
-html[data-transition-kind=chapter][data-nav-direction=back]::view-transition-new(root){animation-name:folio-in-back;box-shadow:0 12px 0 #f19372,0 40px 0 #1c3280}
-@keyframes folio-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
-@keyframes folio-out{to{transform:translateY(-15%);opacity:.72}}
-@keyframes folio-in-back{from{transform:translateY(-100%)}to{transform:translateY(0)}}
-@keyframes folio-out-back{to{transform:translateY(15%);opacity:.72}}
-/* Never detach the original paper as a second floating chapter snapshot. */
-html[data-transition-kind=chapter] .artifact,html[data-transition-kind=chapter] .artifact-reading{view-transition-name:none!important}
-html[data-transition-kind=chapter]::view-transition-old(exhibition-header),html[data-transition-kind=chapter]::view-transition-new(exhibition-header),html[data-transition-kind=chapter]::view-transition-old(exhibition-rail),html[data-transition-kind=chapter]::view-transition-new(exhibition-rail){animation:none;mix-blend-mode:normal}
-.contour-wayfinder{view-transition-name:chapter-ruler}
-html[data-transition-kind=chapter]::view-transition-old(chapter-ruler),html[data-transition-kind=chapter]::view-transition-new(chapter-ruler){animation:none;mix-blend-mode:normal}
+/* Ionic's iOS push/pop layering, adapted to vertical reading on a desktop. */
+html[data-transition-kind=chapter] {
+  --chapter-duration: 760ms;
+  --chapter-ease: cubic-bezier(.32,.72,0,1);
+  --chapter-travel: clamp(48px, 8vh, 88px);
+  --chapter-underlay: calc(var(--chapter-travel) / -3);
+}
+html[data-transition-kind=chapter] .strata-app > main {
+  isolation: isolate;
+  overflow: clip;
+}
+.chapter[data-chapter-layer] {
+  animation-duration: var(--chapter-duration);
+  animation-timing-function: var(--chapter-ease);
+  animation-fill-mode: both;
+}
+.chapter[data-chapter-layer="outgoing"] {
+  z-index: 1;
+  pointer-events: none;
+  animation-name: chapter-layer-push-out;
+}
+.chapter[data-chapter-layer="incoming"] {
+  z-index: 2;
+  animation-name: chapter-layer-push-in;
+}
+html[data-nav-direction=back] .chapter[data-chapter-layer="outgoing"] {
+  z-index: 2;
+  animation-name: chapter-layer-pop-out;
+}
+html[data-nav-direction=back] .chapter[data-chapter-layer="incoming"] {
+  z-index: 1;
+  animation-name: chapter-layer-pop-in;
+}
+@keyframes chapter-layer-push-in {
+  from { transform: translateY(var(--chapter-travel)); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes chapter-layer-push-out {
+  from { transform: translateY(var(--chapter-anchor-y, 0px)); opacity: 1; }
+  to { transform: translateY(calc(var(--chapter-anchor-y, 0px) + var(--chapter-underlay))); opacity: .8; }
+}
+@keyframes chapter-layer-pop-out {
+  from { transform: translateY(var(--chapter-anchor-y, 0px)); opacity: 1; }
+  to { transform: translateY(calc(var(--chapter-anchor-y, 0px) + var(--chapter-travel))); opacity: 0; }
+}
+@keyframes chapter-layer-pop-in {
+  from { transform: translateY(var(--chapter-underlay)); opacity: .8; }
+  to { transform: translateY(0); opacity: 1; }
+}
 /* Small, one-time page accents follow the folio. No observer-driven replay. */
 .hero-name.split-parent{display:block!important;white-space:nowrap!important;overflow:visible!important}
 .hero-name .split-char{padding-bottom:.08em;margin-bottom:-.08em}
@@ -33,7 +65,7 @@ html[data-transition-kind=chapter]::view-transition-old(chapter-ruler),html[data
  .motion-menu .sm-panel{padding:34px 7% 25px}.sm-caption{font-size:8px;gap:10px}.sm-caption span:last-child{display:none}.sm-identity{display:none}.sm-panel-list{margin:70px 0 20px}.motion-menu .sm-panel-item{font-size:clamp(28px,7vw,45px);padding:13px 0;grid-template-columns:30px 1fr 18px;gap:13px}.sm-footer{margin:25px 0 0}.motion-menu .chapter-menu-close{top:22px}.motion-menu .sm-panel-item-number{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){
- html[data-transition-kind=chapter]::view-transition-old(root),html[data-transition-kind=chapter]::view-transition-new(root){animation:none!important;box-shadow:none}
+ .chapter[data-chapter-layer]{animation:none!important}
  .sm-panel,.sm-prelayer,.sm-panel-itemLabel,.sm-panel-item-number{transform:none!important;opacity:1!important;animation:none!important;transition:none!important}
 }
 dialog.motion-menu[open]{display:block;grid-template-columns:none;gap:0}
