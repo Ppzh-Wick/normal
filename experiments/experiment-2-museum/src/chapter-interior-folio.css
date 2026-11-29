@@ -1,4 +1,50 @@
-/* Interior folios only: visual entry follows the existing scroll position. */
+/* The section stays in normal flow and supplies the scroll position for its
+   foreground and trailing details. A directory jump has its own animation. */
+@media (min-width:1000px) and (prefers-reduced-motion:no-preference) {
+ @supports (view-timeline-name: --chapter-passage) and (animation-timeline: --chapter-passage) and (animation-range: entry 0% entry 78%) {
+  main > .chapter {
+   view-timeline: --chapter-passage block;
+   --chapter-passage-distance: clamp(48px, 8vh, 88px);
+  }
+  html:not([data-transition-kind]) .chapter > :is(.folio-label, .life-top, .field-header, .network-heading, .chapter-heading, .archive-heading) {
+   animation: chapter-scroll-arrive linear backwards;
+   animation-timeline: --chapter-passage;
+   animation-range: entry 0% entry 78%;
+  }
+  html:not([data-transition-kind]) .chapter :is(.hero-foot, .life-motto > p, .life-timeline-disclosure > summary, .artifact-reading, .institution-legacy > p) {
+   animation: chapter-scroll-recede linear forwards;
+   animation-timeline: --chapter-passage;
+   animation-range: exit 0% exit 90%;
+  }
+  html:not([data-transition-kind]) main > .chapter:not(:last-child)::before {
+   content: '';
+   position: absolute;
+   inset: auto 0 0;
+   height: clamp(40px, 8vh, 88px);
+   z-index: 5;
+   pointer-events: none;
+   background: linear-gradient(to bottom, transparent, rgb(10 16 35 / 16%));
+   animation: chapter-scroll-edge linear both;
+   animation-timeline: --chapter-passage;
+   animation-range: exit 0% exit 85%;
+  }
+  @keyframes chapter-scroll-arrive {
+   from { translate: 0 var(--chapter-passage-distance); opacity: .78; }
+   65% { opacity: 1; }
+   to { translate: none; opacity: 1; }
+  }
+  @keyframes chapter-scroll-recede {
+   from { translate: none; opacity: 1; }
+   to { translate: 0 calc(var(--chapter-passage-distance) / 3); opacity: .84; }
+  }
+  @keyframes chapter-scroll-edge {
+   from { opacity: 0; }
+   to { opacity: 1; }
+  }
+ }
+}
+
+/* Smaller details follow their local position within the chapter. */
 @media (min-width:1000px) and (prefers-reduced-motion:no-preference) {
  @supports (animation-timeline:view()) and (animation-range:entry 0% cover 30%) {
   html:not([data-transition-kind="chapter"]) .chapter.is-current :is(.life-columns>article,.life-motto,.life-timeline-disclosure,.knowledge-layer .layer-copy,.institution-legacy,.archive-room-chapter,.archive-room-events>article) {
