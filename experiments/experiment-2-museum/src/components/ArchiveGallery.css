@@ -72,4 +72,9 @@
  .archive-gallery .archive-gallery-image-open{height:clamp(260px,65vw,360px)}
  .archive-gallery .archive-gallery-index-list{max-height:310px}
 }
-@media(min-width:1000px){.archive-gallery .archive-gallery-index-list{max-height:clamp(300px,calc(100svh - 390px),630px)}}
+@media(min-width:1000px){
+ .archive-gallery .archive-gallery-index-list{
+  max-height:clamp(300px,calc(100svh - 390px),630px);
+  overscroll-behavior-y:auto;
+ }
+}

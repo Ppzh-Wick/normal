@@ -29,6 +29,7 @@ function harness({desktop = true, reduced = false, layers = true} = {}) {
   const saved = names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
   const ids = ['opening', 'life', 'field', 'network', 'legacy', 'archive'];
   const slots = [], effects = [], listeners = new Map(), frames = new Map(), media = new Map();
+  const listenerOptions = new Map();
   const scrolls = [], focused = [], historyCalls = [], transitions = [];
   let cursor = 0, clock = 1000, scrollY = 0, serial = 0, modal = false, mounted = true, nav;
   const nodes = ids.map((id, i) => {
@@ -55,7 +56,7 @@ function harness({desktop = true, reduced = false, layers = true} = {}) {
   }
   const location = {hash: ''};
   const globals = {
-    window: {addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name),
+    window: {addEventListener(name, callback, options) { listeners.set(name, callback); listenerOptions.set(name, options); }, removeEventListener: name => listeners.delete(name),
       dispatchEvent(event) {listeners.get(event.type)?.(event);}, get scrollY() {return scrollY;}, scrollTo({top}) {scrollY = top;}},
     document: doc, location,
     history: Object.fromEntries(['pushState', 'replaceState'].map(method => [method, (_, unused, hash) => { location.hash = hash; historyCalls.push({method, hash}); }])),
@@ -83,7 +84,7 @@ function harness({desktop = true, reduced = false, layers = true} = {}) {
   const render = () => { cursor = 0; nav = module.exports.default(ids); effects.splice(0).forEach(effect => effect()); return nav; };
   const unmount = () => { if (!mounted) return; mounted = false; slots.forEach(slot => slot?.cleanup?.()); };
   render();
-  return {get nav() { return nav; }, render, nodes, doc, frames, scrolls, focused, historyCalls, transitions,
+  return {get nav() { return nav; }, render, nodes, doc, frames, scrolls, focused, historyCalls, transitions, listenerOptions,
     advance: amount => { clock += amount; },
     flushFrames() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback(clock)); },
     setModal: value => { modal = value; },
@@ -185,7 +186,7 @@ test('explicit cancellation settles pending callers and cannot later scroll or f
     h.transitions[0].finish();
     await flushMicrotasks(); h.flushFrames();
     assert.deepEqual(h.scrolls.map(item => item.id), ['life']); assert.deepEqual(h.focused, []);
-    h.wheel(); assert.equal(h.transitions.length, 2, 'cancellation releases the lock immediately');
+    assert.equal(await h.nav.go(2), true, 'another directory choice can start immediately');
     h.transitions[1].finish();
   });
 });
@@ -207,90 +208,71 @@ for (const change of ['free', 'mobile', 'reduced', 'unmount']) {
   });
 }
 
-test('a decaying or steady wheel gesture turns once, including the tail after animation', async () => {
-  for (const steady of [false,true]) {
-    await withHarness({}, async h => {
-      h.wheel({deltaY: 85});
-      const first = h.transitions[0];
-      for (let i = 1; i <= 120; i++) {
-        h.advance(16);
-        if (i === 48) { first.finish(); await flushMicrotasks(); }
-        const deltaY = steady ? 85 : Math.round(85 * Math.exp(-i * .012));
-        assert.equal(h.wheel({deltaY}).prevented, true);
-      }
-      assert.equal(h.transitions.length, 1);
-      h.advance(240); h.wheel();
-      assert.equal(h.transitions.length, 2);
-      h.transitions[1].finish();
-      assert.deepEqual(h.scrolls.map(item => item.id), ['life', 'field']);
-      await flushMicrotasks(); h.flushFrames();
-      assert.deepEqual(h.focused, [], 'wheel navigation never steals focus');
-    });
-  }
-});
-
-test('wheel waits for the chapter layers to finish, while a directory choice can interrupt', async () => {
+test('pixel, line and page wheel input preserves native scrolling without programmatic displacement', async () => {
   await withHarness({}, async h => {
-    h.wheel();
-    const first = h.transitions[0];
-    h.advance(1500); h.wheel();
-    assert.equal(h.transitions.length, 1, 'a fresh wheel burst cannot truncate an unfinished animation');
-    h.key('PageDown');
-    assert.equal(h.transitions.length, 1, 'page keys never enqueue another chapter');
-    const explicit = h.nav.go(4, {historyMode: 'push', focus: true});
-    assert.equal(first.node.dataset.chapterLayer, undefined);
-    h.transitions[1].finish(); first.finish();
-    assert.equal(await explicit, true);
-    assert.equal(location.hash, '#legacy');
+    assert.equal(h.listenerOptions.get('wheel')?.passive, true);
+    for (const [deltaMode, deltaY] of [[0,1],[0,12],[0,240],[0,1200],[0,-3],[1,1],[2,-1]]) {
+      const event = h.wheel({deltaMode, deltaY});
+      assert.equal(event.prevented, false);
+      assert.equal(window.scrollY, 0, 'only the browser default may move the viewport');
+    }
+    assert.deepEqual(h.transitions, []); assert.deepEqual(h.scrolls, []);
+    assert.deepEqual(h.historyCalls, []); assert.deepEqual(h.focused, []);
   });
 });
 
-test('small pixel nudges reset on idle and accumulate only toward a single direction', async () => {
-  for (const options of [{reduced:true}, {layers:false}]) {
-    await withHarness(options, async h => {
-      for (const deltaY of [12,20,32]) { h.wheel({deltaY}); h.advance(250); }
-      assert.deepEqual(h.scrolls, []);
-      for (let i = 0; i < 3; i++) { h.wheel({deltaY:20}); h.advance(16); }
-      assert.deepEqual(h.scrolls, []);
-      h.wheel({deltaY:-12}); h.advance(16); h.wheel({deltaY:20});
-      assert.deepEqual(h.scrolls, []);
-      h.advance(16); h.wheel({deltaY:48});
-      assert.deepEqual(h.scrolls.map(item => item.id), ['life']);
-      h.advance(220); h.wheel({deltaMode:1,deltaY:1});
-      assert.deepEqual(h.scrolls.map(item => item.id), ['life','field']);
+test('native reading across a tall chapter and back follows the viewport in one continuous gesture', async () => {
+  await withHarness({}, async h => {
+    const tops = [0,800,2400,3200,4000,4800];
+    h.doc.documentElement.scrollHeight = 5600;
+    h.nodes.forEach((node, i) => {
+      node.offsetHeight = (tops[i + 1] ?? 5600) - tops[i];
+      node.getBoundingClientRect = () => ({top: tops[i] - window.scrollY, height: node.offsetHeight});
     });
-  }
-});
-
-test('a fully visible short chapter can turn despite a small layout offset', async () => {
-  await withHarness({layers:false}, async h => {
-    await h.nav.go(2, {instant:true});
-    h.moveViewport(1596, 'resize');
-    h.advance(250); h.wheel();
-    assert.deepEqual(h.scrolls.map(item => item.id), ['field','network']);
+    for (const [top, id] of [[10,'opening'],[800,'life'],[1500,'life'],[1612,'life'],[2412,'field'],[1500,'life'],[10,'opening']]) {
+      const event = h.wheel({deltaY:top - window.scrollY});
+      assert.equal(event.prevented, false);
+      h.moveViewport(top, 'scroll'); h.flushFrames(); h.advance(16);
+      assert.equal(h.nodes[h.render().active].id, id);
+      assert.equal(window.scrollY, top);
+    }
+    assert.deepEqual(h.historyCalls, ['#life','#field','#life','#opening'].map(hash => ({method:'replaceState', hash})));
+    assert.deepEqual(h.scrolls, []); assert.deepEqual(h.focused, []); assert.deepEqual(h.transitions, []);
   });
 });
 
-test('reading steps preserve precision, bound pixel bursts, and wait at the chapter edge', async () => {
-  await withHarness({layers:false}, async h => {
-    h.nodes[1].getBoundingClientRect = () => ({top: 1300 - window.scrollY});
-    h.wheel({deltaY:12}); assert.equal(window.scrollY, 12);
-    h.wheel({deltaY:600}); assert.ok(window.scrollY > 100 && window.scrollY < 250);
-    for (let i = 0; i < 8; i++) { h.advance(30); h.wheel({deltaY:600}); }
-    assert.equal(window.scrollY, 500); assert.deepEqual(h.scrolls, []);
-    h.advance(250); h.wheel(); assert.equal(h.scrolls[0].id, 'life');
+test('reading input interrupts a directory animation before the browser scrolls, without stealing focus', async () => {
+  await withHarness({}, async h => {
+    await h.nav.go(1, {focus:true, historyMode:'push'});
+    const first = h.transitions[0];
+    for (const overrides of [{ctrlKey:true}, {metaKey:true}, {deltaX:120,deltaY:0}, {defaultPrevented:true}]) {
+      const event = h.wheel(overrides);
+      assert.equal(event.prevented, false);
+      assert.equal(first.node.dataset.chapterLayer, 'outgoing');
+    }
+    assert.equal(h.wheel({deltaY:1}).prevented, false);
+    assert.equal(first.node.dataset.chapterLayer, undefined);
+    assert.deepEqual(h.doc.documentElement.dataset, {});
+    h.moveViewport(2000, 'scroll'); h.flushFrames();
+    assert.equal(location.hash, '#field');
+    first.finish(); await flushMicrotasks(); h.flushFrames();
+    assert.equal(window.scrollY, 2000);
+    assert.equal(h.render().active, 2);
+    assert.deepEqual(h.scrolls.map(item=>item.id), ['life']);
+    assert.deepEqual(h.focused, []);
   });
 });
 
-test('scrolling a nested index cannot spend its remaining momentum on chapter navigation', async () => {
-  await withHarness({layers:false}, async h => {
+test('wheel input inside a scrollable index stays under browser control', async () => {
+  await withHarness({}, async h => {
     const panel = {overflowY:'auto',clientHeight:240,scrollHeight:320,scrollTop:0,closest:()=>null,
-      scrollBy({top}) {this.scrollTop += top;}};
-    h.wheel({target:panel,deltaY:12}); assert.equal(panel.scrollTop, 12);
-    for(let i=0;i<12;i++) {h.advance(16); h.wheel({target:panel,deltaY:80});}
-    assert.equal(panel.scrollTop, 80);
-    h.wheel(); assert.deepEqual(h.scrolls, []);
-    h.advance(250); h.wheel(); assert.equal(h.scrolls[0].id, 'life');
+      scrollBy() { assert.fail('the browser owns nested scrolling'); }};
+    for (const scrollTop of [0,37,80]) {
+      panel.scrollTop = scrollTop;
+      assert.equal(h.wheel({target:panel,deltaY:20}).prevented, false);
+      assert.equal(panel.scrollTop, scrollTop);
+    }
+    assert.deepEqual(h.scrolls, []); assert.deepEqual(h.transitions, []);
   });
 });
 
@@ -389,7 +371,7 @@ test('mode cancellation after commit stops remaining decoration/focus without ro
     assert.equal(h.transitions[0].node.dataset.chapterLayer, undefined);
     assert.deepEqual(h.scrolls.map(item => item.id), ['life']);
     assert.deepEqual(h.focused, []);
-    assert.equal(h.wheel().prevented, false, 'free reading immediately restores native wheel scrolling');
+    assert.equal(h.wheel().prevented, false, 'switching to free reading preserves native wheel scrolling');
     assert.deepEqual(h.doc.documentElement.dataset, {});
   });
   await withHarness({desktop: false}, async h => {

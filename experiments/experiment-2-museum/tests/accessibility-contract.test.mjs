@@ -88,8 +88,6 @@ test('default graph exposes 24 keyboard nodes, 24 alternative-list records, and 
  assert.equal((list.match(/<button\b/g)||[]).length,24);
  const data=JSON.parse(readFileSync(resolve(root,'src/data.json'),'utf8'));
  for(const node of data.graph.nodes)assert.ok(list.includes(`<strong>${node.name}</strong>`),node.id);
- const source=readFileSync(resolve(root,'src/components/RelationshipAtlas.jsx'),'utf8');
- assert.match(source,/data-scroll-lock=\{list\|\|undefined\}/,'both overview and category lists opt out of chapter-wheel handling');
 });
 test('reduced-motion rendering contains a plain readable title and decorative terrain only',()=>{
  const previous=globalThis.matchMedia;
@@ -110,7 +108,7 @@ const hookBuild=await build({entryPoints:[resolve(root,'src/useExhibition.js')],
 function hookHarness(run,{reduced=false}={}){
  const keys=['window','document','location','history','matchMedia','ResizeObserver','innerHeight','performance','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'];
  const saved=keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
- const listeners={},effects=[],states=[],scrolls=[];let clock=1000,activeIndex=0,fontReady;
+ const listeners={},effects=[],states=[],scrolls=[];let activeIndex=0,fontReady;
  const ids=['opening','life','field'];
  const nodes=ids.map((id,i)=>({offsetHeight:800,getBoundingClientRect:()=>({top:(i-activeIndex)*800,bottom:(i-activeIndex+1)*800,height:800}),scrollIntoView:options=>{activeIndex=i;scrolls.push({id,...options});}}));
  const values={
@@ -119,7 +117,7 @@ function hookHarness(run,{reduced=false}={}){
   location:{hash:''},history:{replaceState:(_,__,hash)=>{values.location.hash=hash},pushState:(_,__,hash)=>{values.location.hash=hash}},
   getComputedStyle:node=>({overflowY:node.overflowY||'visible'}),requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
   matchMedia:query=>({matches:query.includes('min-width')||reduced,addEventListener:()=>{},removeEventListener:()=>{}}),
-  ResizeObserver:class{observe(){}disconnect(){}},innerHeight:800,performance:{now:()=>clock}
+  ResizeObserver:class{observe(){}disconnect(){}},innerHeight:800,performance:{now:()=>1000}
  };
  for(const [k,v] of Object.entries(values))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
  const react={useCallback:f=>f,useRef:v=>({current:v}),useState:initial=>{const state={value:typeof initial==='function'?initial():initial};states.push(state);return[state.value,v=>state.value=typeof v==='function'?v(state.value):v]},useEffect:f=>effects.push(f)};
@@ -128,7 +126,7 @@ function hookHarness(run,{reduced=false}={}){
   new Function('require','module','exports',hookBuild.outputFiles[0].text)(name=>name==='react'?react:{flushSync:f=>f()},hookModule,hookModule.exports);
   const nav=hookModule.exports.default(ids);const cleanups=effects.map(f=>f());
   const event=(key,{repeat=false,control=false}={})=>{const e={key,repeat,prevented:false,preventDefault(){this.prevented=true},target:{closest:()=>control?{}:null}};listeners.keydown(e);return e};
-  run({nav,event,states,scrolls,listeners,document:values.document,advance:n=>clock+=n,fontReady:()=>fontReady(),controlTarget:{closest:()=>({})}});
+  run({nav,event,states,scrolls,listeners,document:values.document,fontReady:()=>fontReady()});
   cleanups.forEach(f=>f?.());
  }finally{for(const[k,d]of saved){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
 }
@@ -167,24 +165,6 @@ test('reduced-motion navigation skips native transitions and delayed fonts never
   fontReady();assert.equal(scrolls.length,1,'font completion does not move the reader');
  },{reduced:true});
 });
-test('one wheel chapter move locks repeated deltas and ignores nested scrollable controls',()=>{
- hookHarness(({listeners,scrolls,controlTarget})=>{
-  const event=target=>({ctrlKey:false,metaKey:false,deltaX:0,deltaY:100,deltaMode:0,target,preventDefault(){}});
-  listeners.wheel(event(controlTarget));assert.equal(scrolls.length,0);
-  const plain={closest:()=>null};listeners.wheel(event(plain));assert.equal(scrolls.length,1);
-  listeners.wheel(event(plain));assert.equal(scrolls.length,1);
- });
-});
-
-test('wheel lock is bounded: momentum cannot keep extending the dead period',()=>{
- hookHarness(({listeners,scrolls,advance})=>{
-  const e={ctrlKey:false,metaKey:false,deltaX:0,deltaY:100,deltaMode:0,target:{closest:()=>null},preventDefault(){}};
-  listeners.wheel(e);assert.equal(scrolls.length,1);
-  for(let i=0;i<3;i++){advance(100);listeners.wheel(e);assert.equal(scrolls.length,1);}
-  advance(180);listeners.wheel(e);assert.equal(scrolls.length,2,'a distinct wheel gesture can turn the next chapter');
- });
-});
-
 const archiveBuild=await build({entryPoints:[resolve(root,'src/components/ArchiveRoom.jsx')],bundle:true,jsx:'automatic',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'},external:['react','react-dom']});
 const archiveModule={exports:{}};
 new Function('require','module','exports',archiveBuild.outputFiles[0].text)(require,archiveModule,archiveModule.exports);

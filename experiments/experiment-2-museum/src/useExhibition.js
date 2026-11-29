@@ -3,9 +3,6 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {runTransition} from './transitionCoordinator.js';
 import {writeExhibitionHash} from './exhibitionLocation.js';
 
-const WHEEL_IDLE_MS = 180;
-const TURN_DISTANCE_PX = 64;
-
 export function useMedia(query) {
   const [value, set] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
   useEffect(() => {
@@ -24,7 +21,6 @@ export default function useExhibition(ids) {
   const [guided, setGuidedState] = useState(true);
   const [long, setLong] = useState(false);
   const index = useRef(0), locked = useRef(0);
-  const wheel = useRef(null);
   const mode = useRef(true), preferences = useRef({desktop, reduced, guided});
   const transitionRef = useRef(null), navigationGeneration = useRef(0), focusFrame = useRef(0);
   const focusWaitCleanup = useRef(null);
@@ -46,7 +42,6 @@ export default function useExhibition(ids) {
     clearPendingFocus();
     syncWhenSettled.current = null;
     locked.current = 0;
-    wheel.current = null;
   }, [clearPendingFocus]);
 
   const setGuided = useCallback(value => {
@@ -71,7 +66,7 @@ export default function useExhibition(ids) {
     return current;
   }, [ids]);
 
-  const go = useCallback((requested, {historyMode = 'replace', instant = false, focus = false, pageTop = null} = {}) => {
+  const go = useCallback((requested, {historyMode = 'replace', instant = false, focus = false} = {}) => {
     if (!Number.isFinite(requested) || !ids.length) return Promise.resolve(false);
     const i = Math.max(0, Math.min(ids.length - 1, Math.trunc(requested)));
     const el = document.getElementById(ids[i]);
@@ -96,7 +91,6 @@ export default function useExhibition(ids) {
         transitionRef.current = null;
         clearPendingFocus();
         locked.current = 0;
-        wheel.current = null;
       },
       update() {
         if (generation !== navigationGeneration.current || el.isConnected === false) return false;
@@ -109,12 +103,10 @@ export default function useExhibition(ids) {
         if (historyMode && location.hash.split('?')[0] !== '#' + ids[i]) {
           writeExhibitionHash('#' + ids[i], historyMode);
         }
-        if (pageTop !== null) window.scrollTo({top:pageTop, behavior});
-        else el.scrollIntoView({behavior, block: 'start'});
+        el.scrollIntoView({behavior, block: 'start'});
         return true;
       }
     });
-    // Wheel gestures wait for the layers. A directory click may interrupt them.
     if (session.playing) {
       transitionRef.current = session;
       session.finished.then(() => {
@@ -201,95 +193,13 @@ export default function useExhibition(ids) {
         else sync();
       });
     };
-    const onWheel = e => {
-      if (!mode.current || e.defaultPrevented || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
-          e.target.closest('dialog,input,textarea,select,[contenteditable="true"]') || document.querySelector('dialog:modal')) return;
-      const i = index.current, el = document.getElementById(ids[i]);
-      if (!el) return;
-      const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-      if (!d) return;
-      const direction = Math.sign(d), now = performance.now();
-      const magnitude = Math.abs(d);
-      // Line-mode input comes from discrete wheel steps. Precision touchpads
-      // report CSS pixels and need more movement to establish intent.
-      const intent = e.deltaMode === 1 ? 16 : TURN_DISTANCE_PX;
-      let gesture = wheel.current;
-      const afterPause = !gesture || now - gesture.last >= WHEEL_IDLE_MS;
-      if (afterPause || direction !== gesture.direction) {
-        let distance = 0;
-        if (!afterPause && gesture.consumed) {
-          // Ignore a tiny bounce at the end of a swipe. Deliberate movement
-          // back the other way can start a turn even without a quiet gap.
-          distance = gesture.reverseDistance;
-          gesture.reverseDistance += magnitude;
-          if (gesture.reverseDistance < intent) {
-            gesture.last = now;
-            e.preventDefault();
-            return;
-          }
-        }
-        gesture = {direction, distance, reverseDistance: 0, consumed: false, panel: null};
-        wheel.current = gesture;
-      }
-      gesture.last = now;
-      gesture.reverseDistance = 0;
-      e.preventDefault();
-      if (transitionRef.current || gesture.consumed) {
-        gesture.consumed = true;
-        return;
-      }
-
-      // Preserve fine input one-to-one while giving large pixel bursts a
-      // readable maximum step. Explicit page-mode wheel commands retain a page.
-      const readingStep = height => e.deltaMode === 2 ? magnitude : Math.min(magnitude, height * .22);
-      for (let node = e.target; node && node !== el && node !== document.body && node !== document.documentElement; node = node.parentElement) {
-        if (!/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)) continue;
-        const remaining = direction > 0 ? node.scrollHeight - node.clientHeight - node.scrollTop : node.scrollTop;
-        if (remaining <= 1) continue;
-        const step = Math.min(readingStep(node.clientHeight), remaining);
-        node.scrollBy({top: direction * step, behavior: 'instant'});
-        gesture.panel = node;
-        gesture.consumed = step >= remaining - 1;
-        return;
-      }
-      // A gesture that started inside a list may finish there without also
-      // moving the document when its last events land outside the list.
-      if (gesture.panel) {
-        gesture.consumed = true;
-        return;
-      }
-      const top = window.scrollY;
-      const start = el.getBoundingClientRect().top + top;
-      const next = document.getElementById(ids[i + 1]);
-      const documentHeight = document.documentElement.scrollHeight;
-      const chapterEnd = next ? next.getBoundingClientRect().top + top : documentHeight;
-      const max = Math.max(0, documentHeight - innerHeight);
-      const first = Math.max(0, Math.min(start, max));
-      const last = Math.max(first, Math.min(chapterEnd - innerHeight, max));
-      const room = direction > 0 ? last - top : top - first;
-      // A short chapter can sit a few pixels below the top after fonts load.
-      // Aligning those pixels is not another page of content to read.
-      if (last - first > 1 && room > 1) {
-        const step = Math.min(readingStep(innerHeight), room);
-        window.scrollTo({top: top + direction * step, behavior: 'instant'});
-        gesture.consumed = step >= room - 1;
-        return;
-      }
-      gesture.distance += magnitude;
-      const adjacentId = ids[i + direction];
-      if (!adjacentId || gesture.distance < intent) return;
-      if (direction < 0) {
-        const prev = document.getElementById(adjacentId);
-        const prevStart = prev ? prev.getBoundingClientRect().top + top : first;
-        // Reverse into the final readable view, not the start of a long chapter.
-        go(i - 1, {pageTop: Math.max(0, prevStart, first - innerHeight)});
-      } else {
-        go(i + 1);
-      }
-      // go() clears obsolete input. Retain this gesture across the commit so
-      // its momentum cannot skip the incoming chapter or scroll past its title.
-      gesture.consumed = true;
-      wheel.current = gesture;
+    // Scrolling belongs to the browser. A vertical gesture can also take over
+    // from a directory animation without losing the first movement.
+    const interruptChapterAnimation = e => {
+      if (!transitionRef.current || !e.deltaY || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
+          Math.abs(e.deltaX) > Math.abs(e.deltaY) || document.querySelector('dialog:modal')) return;
+      cancelPending();
+      scheduleSync();
     };
     const preventChapterKeyScroll = e => {
       if (!mode.current || e.defaultPrevented || !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.key)) return;
@@ -333,7 +243,7 @@ export default function useExhibition(ids) {
     ids.forEach(id => { const el = document.getElementById(id); if (el) sizeObserver.observe(el); });
     window.addEventListener('scroll', scheduleSync, {passive: true});
     window.addEventListener('resize', scheduleSync);
-    window.addEventListener('wheel', onWheel, {passive: false});
+    window.addEventListener('wheel', interruptChapterAnimation, {passive: true});
     window.addEventListener('keydown', preventChapterKeyScroll);
     window.addEventListener('popstate', scheduleRestore);
     window.addEventListener('hashchange', scheduleRestore);
@@ -349,7 +259,7 @@ export default function useExhibition(ids) {
       sizeObserver.disconnect();
       window.removeEventListener('scroll', scheduleSync);
       window.removeEventListener('resize', scheduleSync);
-      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('wheel', interruptChapterAnimation);
       window.removeEventListener('keydown', preventChapterKeyScroll);
       window.removeEventListener('popstate', scheduleRestore);
       window.removeEventListener('hashchange', scheduleRestore);

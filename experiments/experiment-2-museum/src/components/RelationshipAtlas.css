@@ -284,6 +284,7 @@
 .atlas-spatial-reader .atlas-folio-note{display:none}
 .atlas-spatial-reader .atlas-folio-thread{display:none}
 @media(min-width:1000px){
+  .atlas-evidence{overscroll-behavior-y:auto}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-workspace{
     position:relative;grid-template-columns:minmax(0,1fr) minmax(0,0fr);
     transition:none;overflow:hidden;
