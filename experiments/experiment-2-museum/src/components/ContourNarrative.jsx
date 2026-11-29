@@ -1,4 +1,5 @@
 import React, {memo} from 'react';
+import {followChapterLink} from '../chapterLinks.js';
 import './MuseumWayfinder.css';
 
 // Editorial geometry only. These contours are deliberately abstract: neither
@@ -54,7 +55,7 @@ export function ContourWayfinder({chapters,active,onGo}){
   e.preventDefault();links[next]?.focus();
  };
  return <nav className="museum-wayfinder" aria-label="章节快速导航" onKeyDown={navigateKeys}>
-  {chapters.map(([id,label],i)=><a className="museum-tab" key={id} href={'#'+id} style={{'--bookmark-color':bookmarkColors[i]}} aria-current={active===i?'location':undefined} aria-label={`${String(i).padStart(2,'0')} ${label}`} onClick={e=>{e.preventDefault();onGo(i)}}>
+  {chapters.map(([id,label],i)=><a className="museum-tab" key={id} href={'#'+id} style={{'--bookmark-color':bookmarkColors[i]}} aria-current={active===i?'location':undefined} aria-label={`${String(i).padStart(2,'0')} ${label}`} onClick={e=>followChapterLink(e,()=>onGo(i))}>
    <svg className="museum-tab-shape" viewBox="0 0 88 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={bookmarkEdges[i]} className="museum-tab-silhouette"/><path d="M7 0C16 35 7 57 18 83S14 132 23 160M28 0C37 39 26 61 35 89S32 133 42 160" className="museum-tab-strata"/></svg>
    <span className="museum-tab-label">{label}</span><span className="museum-tab-number" aria-hidden="true">{String(i).padStart(2,'0')}</span>
    <span className="museum-tab-current" aria-hidden="true"/>

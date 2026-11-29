@@ -29,16 +29,20 @@ test('opening paper uses unchanged historical media and a named reading action',
  assert.match(html,/第24号图/);
 });
 test('chapter ruler has real fragment links and exactly one current location',()=>{
- const chapters=[['opening','山河之间'],['life','走近其人'],['field','一纸山川'],['network','学脉相连'],['legacy','所见所传'],['archive','档案深处'],['sources','有所依据']];
+ const chapters=[['opening','山河之间'],['life','走近其人'],['field','一纸山川'],['network','学脉相连'],['legacy','所见所传'],['archive','档案深处']];
  const calls=[];
  const component=mod.exports.ContourWayfinder({chapters,active:2,onGo:i=>calls.push(i)});
  const html=renderToStaticMarkup(component);
- assert.equal((html.match(/<a /g)||[]).length,7);
+ assert.equal((html.match(/<a /g)||[]).length,6);
  assert.equal((html.match(/aria-current="location"/g)||[]).length,1);
  for(const [id]of chapters)assert.ok(html.includes(`href="#${id}"`));
  const links=component.props.children;
- let prevented=false;links[5].props.onClick({preventDefault(){prevented=true}});
+ let prevented=false;links[5].props.onClick({button:0,preventDefault(){prevented=true}});
  assert.equal(prevented,true);assert.deepEqual(calls,[5]);
+ for(const modifier of [{metaKey:true},{ctrlKey:true},{shiftKey:true},{altKey:true},{button:1}]){
+  links[5].props.onClick({button:0,...modifier,preventDefault(){assert.fail('modified clicks stay native')}});
+ }
+ assert.deepEqual(calls,[5]);
 });
 test('new spatial styling contains mobile and reduced-motion fallback, no perpetual animation',()=>{
  const css=readFileSync(new URL('../src/contour.css',import.meta.url),'utf8');
@@ -52,16 +56,16 @@ test('new spatial styling contains mobile and reduced-motion fallback, no perpet
 });
 
 test('museum bookmarks support arrows, Home and End without changing chapter',()=>{
- const chapters=Array.from({length:7},(_,i)=>['chapter-'+i,'章节'+i]);let focused=-1,prevented=0;
+ const chapters=Array.from({length:6},(_,i)=>['chapter-'+i,'章节'+i]);let focused=-1,prevented=0;
  const nav=mod.exports.ContourWayfinder({chapters,active:3,onGo:()=>{throw Error('arrows must not navigate')}});
  const links=chapters.map((_,i)=>({focus(){focused=i}}));
- for(const [current,key,expected]of[[3,'ArrowDown',4],[0,'ArrowUp',6],[6,'ArrowDown',0],[3,'Home',0],[2,'End',6]]){
+ for(const [current,key,expected]of[[3,'ArrowDown',4],[0,'ArrowUp',5],[5,'ArrowDown',0],[3,'Home',0],[2,'End',5]]){
   nav.props.onKeyDown({key,currentTarget:{querySelectorAll:()=>links},target:{closest:()=>links[current]},preventDefault(){prevented++}});assert.equal(focused,expected);
  }
  assert.equal(prevented,5);
 });
 test('museum bookmarks preserve readable foregrounds and zero idle animation cost',()=>{
- const chapters=Array.from({length:7},(_,i)=>['chapter-'+i,'章节'+i]);
+ const chapters=Array.from({length:6},(_,i)=>['chapter-'+i,'章节'+i]);
  const nav=mod.exports.ContourWayfinder({chapters,active:3,onGo:()=>{}});
  const lum=hex=>{const v=hex.match(/[a-f0-9]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
  for(const link of nav.props.children)assert.ok((lum('#f8efdd')+.05)/(lum(link.props.style['--bookmark-color'])+.05)>=4.5);

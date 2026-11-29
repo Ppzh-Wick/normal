@@ -1,7 +1,7 @@
 import GalaxyAtmosphere from './components/GalaxyAtmosphere.jsx';
 import MineralAtmosphere from './components/MineralAtmosphere.jsx';
 import GlassSurface from './vendor/GlassSurface.jsx';
-import React,{useCallback,useEffect,useState,useRef} from 'react';
+import React,{useCallback,useEffect,useState,useRef,useSyncExternalStore} from 'react';
 import {flushSync} from 'react-dom';
 import data from './data.public.json';
 import SplitText from './vendor/SplitText.jsx';
@@ -10,7 +10,9 @@ import StaggeredMenu from './vendor/StaggeredMenu.jsx';
 import {runTransition, cancelPendingTransition} from './transitionCoordinator.js';
 import TerrainStage from './components/TerrainStage.jsx';
 import RelationshipAtlas from './components/RelationshipAtlas.jsx';
-import ArchiveRoom from './components/ArchiveRoom.jsx';
+import ArchiveRoom,{readArchiveView} from './components/ArchiveRoom.jsx';
+import {subscribeToExhibitionLocation,writeExhibitionHash} from './exhibitionLocation.js';
+import {followChapterLink} from './chapterLinks.js';
 import MediaDialog from './components/MediaDialog.jsx';
 import useExhibition from './useExhibition.js';
 import EvidenceTrail from './components/EvidenceTrail.jsx';
@@ -25,7 +27,7 @@ const moments=[
  {year:'1899',title:'从涉县出发',text:'李承三，号继五，生于河北涉县郭口村。此后求学、调查与任教，成为他一生相互交织的三条线。',page:'1'},
  {year:'1931—1936',title:'在柏林求学',text:'1931年赴德国柏林大学，师从构造地质学家汉斯·施蒂勒。1936年获博士学位，秋季归国任教。',page:'2'},
  {year:'1940—1941',title:'走读嘉陵江',text:'率队开展嘉陵江流域地理考察，以野外观察、地貌素描与制图记录山川。相关成果于1946年出版。',page:'3、5'},
- {year:'1950',title:'为新专业育人',text:'在重庆大学主持创办石油地质专业。，至1954年前后培养四届、100余名学生。',page:'7'},
+ {year:'1950',title:'为新专业育人',text:'在重庆大学主持创办石油地质专业，至1954年前后培养四届、100余名学生。',page:'7'},
  {year:'1956—1967',title:'把学问留在课堂',text:'1956年赴成都参与地质院校建设，担任教务长兼教授，继续调查、教学和青年教师培养。1967年5月21日于成都逝世。',page:'8—10'}
 ];
 const annotations=[
@@ -37,26 +39,47 @@ function Kicker({children}){return <p className="eyebrow">{children}</p>}
 function ChapterHeading({index,title,children,id,disabled}){return <AnimatedContent className="chapter-heading" disabled={disabled} distance={30} duration={.65} once={true} blur={0}><Kicker>{index} / LI CHENGSAN</Kicker><h2 id={id}>{title}</h2>{children&&<p>{children}</p>}</AnimatedContent>}
 
 export default function App(){
- const[trailStep,setTrailStep]=useState(null),[archiveNonce,setArchiveNonce]=useState(0),[lensEnabled,setLensEnabled]=useState(false);const artifactRef=useRef(null),artifactTransition=useRef(null);
+ const[trailStep,setTrailStep]=useState(null),[lensEnabled,setLensEnabled]=useState(false);const artifactRef=useRef(null),artifactTransition=useRef(null);
  const nav=useExhibition(ids);
  const alignNetwork=useCallback(()=>{if(nav.guided)nav.go(3,{historyMode:false,instant:true})},[nav.guided,nav.go]);
  const tiltFrame=useRef(0),tiltPoint=useRef(null);
- useEffect(()=>()=>{if(tiltFrame.current)cancelAnimationFrame(tiltFrame.current)},[]);const[media,setMediaState]=useState(null),[menu,setMenu]=useState(false),[moment,setMoment]=useState(2),[annotation,setAnnotation]=useState(null),[relation,setRelation]=useState(null),[archiveView,setArchiveView]=useState(()=>{if(typeof window==='undefined'||window.location.hash.split('?')[0]!=='#archive')return null;const view=new URLSearchParams(window.location.hash.split('?')[1]||'').get('view');return archiveSections.some(([key])=>key===view)?view:null});
+ useEffect(()=>()=>{if(tiltFrame.current)cancelAnimationFrame(tiltFrame.current)},[]);const[media,setMediaState]=useState(null),[menu,setMenu]=useState(false),[moment,setMoment]=useState(2),[annotation,setAnnotation]=useState(null),[relation,setRelation]=useState(null);
+ const archiveView=useSyncExternalStore(subscribeToExhibitionLocation,readArchiveView,readArchiveView);
  const setMedia=value=>{nav.cancelPending();cancelPendingTransition();setMediaState(value)};
- const go=i=>{setMenu(false);artifactTransition.current?.cancel?.();return nav.go(i,{historyMode:'push',focus:true})};
+ const go=i=>{
+  setMenu(false);
+  artifactTransition.current?.cancel?.();
+  if(ids[i]==='archive' && readArchiveView())writeExhibitionHash('#archive');
+  return nav.go(i,{historyMode:'push',focus:true});
+ };
  const tiltArtifact=e=>{if(nav.reduced||!nav.desktop||annotation!==null||lensEnabled||e.pointerType==='touch')return;tiltPoint.current={el:e.currentTarget,x:e.clientX,y:e.clientY};if(!tiltFrame.current)tiltFrame.current=requestAnimationFrame(()=>{tiltFrame.current=0;const {el,x,y}=tiltPoint.current,r=el.getBoundingClientRect();el.style.setProperty('--artifact-rx',((.5-(y-r.top)/r.height)*5)+'deg');el.style.setProperty('--artifact-ry',(((x-r.left)/r.width-.5)*7)+'deg')})};
  const resetArtifact=e=>{if(tiltFrame.current){cancelAnimationFrame(tiltFrame.current);tiltFrame.current=0;}e.currentTarget.style.setProperty('--artifact-rx','0deg');e.currentTarget.style.setProperty('--artifact-ry','0deg')};
  const inspectArtifact=value=>{nav.cancelPending();const commit=()=>{setAnnotation(value);setLensEnabled(false)};const align=()=>{if(nav.desktop&&nav.active===2)document.getElementById('field')?.scrollIntoView({behavior:'instant',block:'start'})};const transaction=runTransition({kind:'artifact',animate:!nav.reduced&&nav.desktop&&nav.active===2,update:()=>{flushSync(commit);align()}});artifactTransition.current=transaction;transaction.committed.then(ok=>{if(!ok||!transaction.isCurrent())return;requestAnimationFrame(()=>{if(!transaction.isCurrent()||document.querySelector('dialog:modal'))return;const el=document.querySelector(value===null?'.artifact-begin':'.artifact-reading h3');if(el){el.tabIndex=-1;el.focus({preventScroll:true})}})})};
  const toggleLens=()=>{setLensEnabled(value=>!value);requestAnimationFrame(()=>{if(!lensEnabled)artifactRef.current?.focus({preventScroll:true});if(nav.desktop)document.getElementById('field')?.scrollIntoView({behavior:'instant',block:'start'})})};
  const exitLens=()=>{setLensEnabled(false);requestAnimationFrame(()=>document.querySelector('.artifact-lens-toggle')?.focus({preventScroll:true}))};
- const openArchive=(view,query='')=>{setArchiveView(view);setArchiveNonce(n=>n+1);history.replaceState(null,'',view?'#archive?view='+view+(query?'&q='+encodeURIComponent(query):''):'#archive');requestAnimationFrame(()=>{nav.go(5,{historyMode:false,instant:true});const h=query?document.querySelector('.archive-room-work-list h3'):document.getElementById('archive-title');if(h){h.tabIndex=-1;h.focus({preventScroll:true});if(query)h.scrollIntoView({block:'center',behavior:'instant'})}})};
- const openRelation=id=>{setRelation({id,nonce:Date.now()});go(3)};
+ const openArchive=(view,query='')=>{
+  const params=new URLSearchParams();
+  if(view)params.set('view',view);
+  if(query)params.set('q',query);
+  const hash=view?'#archive?'+params.toString():'#archive';
+  flushSync(()=>writeExhibitionHash(hash));
+  nav.go(5,{historyMode:false,instant:true,focus:!query}).then(committed=>{
+   if(!committed||!query||location.hash!==hash)return;
+   const result=document.querySelector('.archive-room-work-list h3');
+   if(result){result.tabIndex=-1;result.focus({preventScroll:true});result.scrollIntoView({block:'center',behavior:'instant'})}
+  });
+ };
+ const openRelation=id=>{
+  go(3).then(committed=>{
+   if(committed&&location.hash.split('?')[0]==='#network')setRelation({id,nonce:Date.now()});
+  });
+ };
  const navigateTrail=step=>{if(!Number.isInteger(step)||step<0||step>2)return;setTrailStep(step);if(step===0){setAnnotation(2);setLensEnabled(false);go(2)}else if(step===1)openRelation('jialing');else openArchive('works','嘉陵江')};
  const closeTrail=()=>{setTrailStep(null);requestAnimationFrame(()=>{const heading=document.getElementById(ids[nav.active])?.querySelector('h1,h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}})};
 
  return <div className={`strata-app ${nav.guided?'guided':'free'} chapter-${nav.active}`}>
- <a className="skip-link" href="#life" onClick={e=>{e.preventDefault();go(1)}}>跳至人物介绍</a>
- <header className="masthead"><a href="#opening" className="masthead-mark" onClick={e=>{e.preventDefault();go(0)}}><span className="mark-line"/>山河之间<small>李承三 · 实验2</small></a><span className="masthead-caption">THE LANDSCAPE, THE LIFE</span><button className="menu-toggle" onClick={()=>{nav.cancelPending();cancelPendingTransition();setMenu(!menu)}} aria-expanded={menu} aria-controls="chapter-menu">{menu?'关闭':'展览目录'}<span>{menu?'−':'+'}</span></button></header>
+ <a className="skip-link" href="#life" onClick={e=>followChapterLink(e,()=>go(1))}>跳至人物介绍</a>
+ <header className="masthead"><a href="#opening" className="masthead-mark" onClick={e=>followChapterLink(e,()=>go(0))}><span className="mark-line"/>山河之间<small>李承三 · 实验2</small></a><span className="masthead-caption">THE LANDSCAPE, THE LIFE</span><button className="menu-toggle" onClick={()=>{nav.cancelPending();cancelPendingTransition();setMenu(!menu)}} aria-expanded={menu} aria-controls="chapter-menu">{menu?'关闭':'展览目录'}<span>{menu?'−':'+'}</span></button></header>
  <StaggeredMenu open={menu} onClose={()=>setMenu(false)} onNavigate={go} chapters={chapters} active={nav.active} reduced={nav.reduced||!nav.desktop}/>
 
  <main>
@@ -84,11 +107,11 @@ export default function App(){
  <ChapterHeading disabled={nav.reduced||!nav.desktop} id="legacy-title" index="04" title="从现场，到课堂。">观察、整理与教学，是他工作中彼此照应的三个侧面。</ChapterHeading>
  <nav className="legacy-steps" aria-label="研究与教学阅读路径">{[['observation','现场观察'],['publication','整理成果'],['teaching','指导后学']].map(([id,label],i)=><button key={id} onClick={()=>document.getElementById('layer-'+id)?.scrollIntoView({behavior:nav.reduced?'instant':'smooth',block:'start'})}><small>0{i+1}</small>{label}<span>↓</span></button>)}</nav><div className="knowledge-strata">
  <article id="layer-observation" className="knowledge-layer layer-observation"><span className="layer-glyph" aria-hidden="true">观</span><div className="layer-heading"><small>01 / 现场</small><h3>观察山川</h3><time>1940—1941</time></div><div className="layer-copy"><p>沿嘉陵江踏勘，把眼前的地貌记成素描与图纸。这次调查发现了29处废弃河曲，即河流改道留下的旧弯道。</p><button className="text-link" onClick={()=>openRelation('jialing')}>谁与他一起考察？ ↗</button></div><figure><button onClick={()=>setMedia(data.media.jialing)} aria-label="查看嘉陵江手绘图"><img loading="lazy" decoding="async" src={data.media.jialing.path} width="640" height="378" alt="嘉陵江地形图集第24号图"/></button><figcaption>前章手绘图 · 调查记录</figcaption></figure></article>
- <article id="layer-publication" className="knowledge-layer layer-publication"><span className="layer-glyph" aria-hidden="true">著</span><div className="layer-heading"><small>02 / 成果</small><h3>整理成学问</h3><time>1946 / 1959</time></div><div className="layer-copy"><p>1946年，嘉陵江考察成果出版。1959年，他与常隆庆共同主持四川省大地构造图编制。从调查到发表，是不同的工作阶段。</p><button className="text-link" onClick={()=>openRelation('sichuan-map')}>读共同编图的记述 ↗</button></div><figure><button onClick={()=>setMedia(data.media['sichuan-map'])} aria-label="查看四川省大地构造轮廓说明书首页"><img loading="lazy" decoding="async" src={data.media['sichuan-map'].path} alt="四川省大地构造轮廓说明书首页，不是地图本体"/></button><figcaption>《四川省大地构造轮廓》<br/>说明书首页 · 非地图本体</figcaption></figure></article>
- <article id="layer-teaching" className="knowledge-layer layer-teaching"><span className="layer-glyph" aria-hidden="true">传</span><div className="layer-heading"><small>03 / 课堂</small><h3>指导徐开礼</h3><time>1959—1961</time></div><div className="layer-copy"><p>以素描、制图和模型辅助教学，指导青年教师及教材编写。1959年，他推荐徐开礼主持统编教材，并从提纲到内容给予指导。</p><button className="text-link" onClick={()=>openRelation('xu-kaili')}>走近徐开礼与教材指导 ↗</button></div><figure><button onClick={()=>setMedia(data.media.chengdu)} aria-label="查看成都地质勘探学院旧校门"><img src={data.media.chengdu.path} alt="成都地质勘探学院旧校门"/></button><figcaption>成都地质勘探学院旧校门<br/>校园旧貌，非教学现场</figcaption></figure></article>
+ <article id="layer-publication" className="knowledge-layer layer-publication"><span className="layer-glyph" aria-hidden="true">著</span><div className="layer-heading"><small>02 / 成果</small><h3>整理成学问</h3><time>1946 / 1959</time></div><div className="layer-copy"><p>1946年，嘉陵江考察成果出版。1959年，他与常隆庆共同主持四川省大地构造图编制。从调查到发表，是不同的工作阶段。</p><button className="text-link" onClick={()=>openRelation('sichuan-map')}>读共同编图的记述 ↗</button></div><figure><button onClick={()=>setMedia(data.media['sichuan-map'])} aria-label="查看四川省大地构造轮廓说明书首页"><img loading="lazy" decoding="async" src={data.media['sichuan-map'].path} width="700" height="1000" alt="四川省大地构造轮廓说明书首页，不是地图本体"/></button><figcaption>《四川省大地构造轮廓》<br/>说明书首页 · 非地图本体</figcaption></figure></article>
+ <article id="layer-teaching" className="knowledge-layer layer-teaching"><span className="layer-glyph" aria-hidden="true">传</span><div className="layer-heading"><small>03 / 课堂</small><h3>指导徐开礼</h3><time>1959—1961</time></div><div className="layer-copy"><p>以素描、制图和模型辅助教学，指导青年教师及教材编写。1959年，他推荐徐开礼主持统编教材，并从提纲到内容给予指导。</p><button className="text-link" onClick={()=>openRelation('xu-kaili')}>走近徐开礼与教材指导 ↗</button></div><figure><button onClick={()=>setMedia(data.media.chengdu)} aria-label="查看成都地质勘探学院旧校门"><img src={data.media.chengdu.path} width="916" height="844" alt="成都地质勘探学院旧校门"/></button><figcaption>成都地质勘探学院旧校门<br/>校园旧貌，非教学现场</figcaption></figure></article>
  </div><div className="institution-legacy"><span>制度中的传承 / 1950</span><p>在重庆大学主持创办石油地质专业，至1954年前后培养四届、100余名学生。<small>以上事例展示其不同工作侧面，不表示某幅手绘图直接转化为某一本教材。</small></p><button onClick={()=>openRelation('petroleum-geology')}>查看依据 ↗</button></div>
  </section>
- <section id="archive" className={`chapter archive-chapter ${archiveView?'archive-is-open':'archive-is-index'} ${nav.active===5?'is-current':''}`} aria-labelledby="archive-title"><div className="archive-heading"><Kicker>05 / 档案深处</Kicker><h2 id="archive-title" tabIndex={-1}>{archiveView?'打开一份档案。':<>翻开，<br/>一生。</>}</h2><p>循着年份、地点或书目，<br/>回到人物的具体记述。</p></div>{archiveView?<><button className="archive-back text-link" onClick={()=>openArchive(null)}>← 返回档案索引</button><ArchiveRoom key={archiveNonce} requestedView={archiveView} active={nav.active===5} data={data} onOpenImage={setMedia} onOpenRelation={openRelation}/></>:<div className="archive-index-wall">{archiveSections.map(([view,count,title,caption],i)=><button className={'archive-door archive-door-'+i} key={view} onClick={()=>openArchive(view)}><span className="archive-door-number">{count}</span><strong>{title}</strong><small>{caption}</small><i aria-hidden="true">↗</i></button>)}</div>}</section>
+ <section id="archive" className={`chapter archive-chapter ${archiveView?'archive-is-open':'archive-is-index'} ${nav.active===5?'is-current':''}`} aria-labelledby="archive-title"><div className="archive-heading"><Kicker>05 / 档案深处</Kicker><h2 id="archive-title" tabIndex={-1}>{archiveView?'打开一份档案。':<>翻开，<br/>一生。</>}</h2><p>循着年份、地点或书目，<br/>回到人物的具体记述。</p></div>{archiveView?<><button className="archive-back text-link" onClick={()=>openArchive(null)}>← 返回档案索引</button><ArchiveRoom data={data} onOpenImage={setMedia} onOpenRelation={openRelation}/></>:<div className="archive-index-wall">{archiveSections.map(([view,count,title,caption],i)=><button className={'archive-door archive-door-'+i} key={view} onClick={()=>openArchive(view)}><span className="archive-door-number">{count}</span><strong>{title}</strong><small>{caption}</small><i aria-hidden="true">↗</i></button>)}</div>}</section>
  </main>
  <ContourWayfinder chapters={chapters} active={nav.active} onGo={go}/>
  <EvidenceTrail step={trailStep} onStep={navigateTrail} onClose={closeTrail} media={data.media.jialing}/>

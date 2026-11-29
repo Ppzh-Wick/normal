@@ -20,7 +20,7 @@ try{
   check(`${width} no peripheral orbit lines`,await page.locator('.atlas-orbit-plane path,.atlas-orbit').count()===0);
   check(`${width} no horizontal document overflow`,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(width>=1000){
-   check(`${width} desktop sidebar visible`,await nav.isVisible());check(`${width} seven accessible anchors`,await links.count()===7);
+   check(`${width} desktop sidebar visible`,await nav.isVisible());check(`${width} six accessible anchors`,await links.count()===6);
    console.log('INITIAL_CHAPTER',width,await page.evaluate(()=>({hash:location.hash,current:document.querySelector('.museum-tab[aria-current]')?.getAttribute('href'),networkTop:document.getElementById('network').getBoundingClientRect().top,scrollY})));
    check(`${width} cold deep link aligns chapter`,await page.evaluate(()=>Math.abs(document.getElementById('network').getBoundingClientRect().top)<12));
    const current=nav.locator('[aria-current="location"]');check(`${width} current network`,await current.getAttribute('href')==='#network');
@@ -31,7 +31,7 @@ try{
    if(motion==='reduce')check(`${width} reduced motion removes animation`,(await style(opening)).duration==='0s');
    await opening.focus();await delay(400);check(`${width} keyboard focus expands bookmark`,(await style(opening)).opacity==='1');
    await page.keyboard.press('ArrowDown');check(`${width} arrow focus next`,await links.nth(1).evaluate(e=>document.activeElement===e));
-   await page.keyboard.press('End');check(`${width} End focuses final`,await links.nth(6).evaluate(e=>document.activeElement===e));
+   await page.keyboard.press('End');check(`${width} End focuses final`,await links.last().evaluate(e=>document.activeElement===e));
    await page.keyboard.press('Home');check(`${width} Home focuses first`,await opening.evaluate(e=>document.activeElement===e));
    await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');await page.waitForFunction(()=>location.hash==='#life');await delay(900);
    check(`${width} chapter current updated`,await nav.locator('[aria-current="location"]').getAttribute('href')==='#life');
@@ -40,7 +40,7 @@ try{
    await page.goBack();await page.waitForFunction(()=>location.hash==='#network');await delay(800);check(`${width} back restores chapter`,await nav.locator('[aria-current="location"]').getAttribute('href')==='#network');
   }else{
    check('mobile uses menu instead of sidebar',!(await nav.isVisible()));
-   await page.locator('.menu-toggle').click();await page.locator('#chapter-menu[open]').waitFor();check('mobile menu has all seven chapters',await page.locator('#chapter-menu .sm-panel-item').count()===7);await snap(page,'nav-mobile-menu');
+   await page.locator('.menu-toggle').click();await page.locator('#chapter-menu[open]').waitFor();check('mobile menu has all six chapters',await page.locator('#chapter-menu .sm-panel-item').count()===6);await snap(page,'nav-mobile-menu');
    await page.locator('#chapter-menu .sm-panel-item[href="#life"]').click();await page.waitForFunction(()=>location.hash==='#life');await delay(500);check('mobile menu navigates and closes',await page.locator('#chapter-menu[open]').count()===0);
    await page.locator('.menu-toggle').click();await page.locator('#chapter-menu[open]').waitFor();await page.keyboard.press('Escape');await delay(400);check('Escape closes menu',await page.locator('#chapter-menu[open]').count()===0);check('menu returns focus to opener',await page.locator('.menu-toggle').evaluate(e=>document.activeElement===e));
   }

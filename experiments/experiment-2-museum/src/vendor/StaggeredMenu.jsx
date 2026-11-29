@@ -5,6 +5,7 @@
    Source and exact upstream revision: docs/V7-MOTION.md. */
 import React,{useEffect,useLayoutEffect,useRef} from 'react';
 import {gsap} from 'gsap';
+import {followChapterLink} from '../chapterLinks.js';
 const useIsoLayoutEffect=typeof window!=='undefined'?useLayoutEffect:useEffect;
 export default function StaggeredMenu({open,onClose,onNavigate,chapters,active,reduced}){
  const dialogRef=useRef(null),panelRef=useRef(null),preLayersRef=useRef(null),openerRef=useRef(null),timelineRef=useRef(null);
@@ -46,9 +47,9 @@ export default function StaggeredMenu({open,onClose,onNavigate,chapters,active,r
   <div ref={preLayersRef} className="sm-prelayers" aria-hidden="true"><div className="sm-prelayer"/><div className="sm-prelayer"/></div>
   <div ref={panelRef} className="sm-panel">
    <button className="chapter-menu-close" onClick={onClose} aria-label="关闭展览目录">关闭 <span aria-hidden="true">×</span></button>
-   <div className="sm-caption"><span>CHENGSAN ARCHIVE</span><span>七个章节 · 一段人生</span></div>
+   <div className="sm-caption"><span>CHENGSAN ARCHIVE</span><span>{chapters.length} 个章节 · 一段人生</span></div>
    <div className="sm-identity" aria-hidden="true"><span className="sm-menu-index">0{active}</span><p>循着山川，<br/>走近一生。</p><small>正在阅读 / {chapters[active][1]}</small><i/></div>
-   <nav className="sm-panel-list" aria-label="选择展览章节">{chapters.map(([id,label],i)=><a className="sm-panel-item" href={'#'+id} key={id} aria-current={active===i?'location':undefined} onClick={e=>{e.preventDefault();latest.current.onNavigate(i)}}><small className="sm-panel-item-number">0{i}</small><span className="sm-panel-item-mask"><span className="sm-panel-itemLabel">{label}</span></span><i aria-hidden="true">↗</i></a>)}</nav>
+   <nav className="sm-panel-list" aria-label="选择展览章节">{chapters.map(([id,label],i)=><a className="sm-panel-item" href={'#'+id} key={id} aria-current={active===i?'location':undefined} onClick={e=>followChapterLink(e,()=>latest.current.onNavigate(i))}><small className="sm-panel-item-number">0{i}</small><span className="sm-panel-item-mask"><span className="sm-panel-itemLabel">{label}</span></span><i aria-hidden="true">↗</i></a>)}</nav>
    <div className="sm-footer"><span>李承三 · 数字人物展</span><small>1899 — 1967</small></div>
   </div>
  </dialog>;

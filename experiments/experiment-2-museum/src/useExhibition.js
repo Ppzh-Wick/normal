@@ -1,6 +1,7 @@
 import {flushSync} from 'react-dom';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {runTransition} from './transitionCoordinator.js';
+import {writeExhibitionHash} from './exhibitionLocation.js';
 
 export function useMedia(query) {
   const [value, set] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
@@ -52,10 +53,15 @@ export default function useExhibition(ids) {
   }, [cancelPending]);
 
   const derive = useCallback(() => {
+    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1) {
+      return ids.length - 1;
+    }
+    // A small layout shift at the top of a chapter should not select its predecessor.
+    const readingLine = Math.min(innerHeight * .3, 220);
     let current = 0;
     ids.forEach((id, i) => {
       const node = document.getElementById(id);
-      if (node && node.getBoundingClientRect().top < (mode.current ? 2 : Math.min(innerHeight * .3, 220))) current = i;
+      if (node && node.getBoundingClientRect().top <= readingLine) current = i;
     });
     return current;
   }, [ids]);
@@ -93,7 +99,7 @@ export default function useExhibition(ids) {
         });
         if (generation !== navigationGeneration.current) return false;
         if (historyMode && location.hash.split('?')[0] !== '#' + ids[i]) {
-          history[historyMode === 'push' ? 'pushState' : 'replaceState'](null, '', '#' + ids[i]);
+          writeExhibitionHash('#' + ids[i], historyMode);
         }
         if (pageTop !== null) window.scrollTo({top:pageTop, behavior});
         else el.scrollIntoView({behavior, block: 'start'});
@@ -151,17 +157,29 @@ export default function useExhibition(ids) {
   }, [guided, desktop, reduced, cancelPending]);
 
   useEffect(() => {
-    let scrollFrame = 0, disposed = false;
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    let scrollFrame = 0, restoreFrame = 0, settleTimer = 0, disposed = false;
     const sync = () => {
-      if (disposed || performance.now() < locked.current) return;
+      if (disposed || restoreFrame || performance.now() < locked.current) return;
       const i = derive();
+      const changed = index.current !== i;
       index.current = i;
       setActive(i);
       const el = document.getElementById(ids[i]);
       setLong(el?.offsetHeight > innerHeight + 100);
+      if (changed && location.hash.split('?')[0] !== '#' + ids[i]) {
+        writeExhibitionHash('#' + ids[i], 'replace');
+      }
     };
     const scheduleSync = () => {
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; sync(); });
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        clearTimeout(settleTimer);
+        const remaining = locked.current - performance.now();
+        if (remaining > 0) settleTimer = setTimeout(scheduleSync, remaining);
+        else sync();
+      });
     };
     const onWheel = e => {
       if (!mode.current || e.defaultPrevented || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
@@ -254,12 +272,25 @@ export default function useExhibition(ids) {
       e.preventDefault();
       if (ids[i + direction]) go(i + direction, {focus: true});
     };
-    const restore = () => {
+    const restore = (traversing = false) => {
       const hash = location.hash.slice(1).split('?')[0];
       const legacy = hash === 'sources' && !ids.includes(hash);
-      const i = ids.indexOf(legacy ? 'archive' : hash);
-      if (i >= 0) go(i, {historyMode: legacy ? 'replace' : false, instant: true});
+      const i = traversing && !hash ? 0 : ids.indexOf(legacy ? 'archive' : hash);
+      const oldChapter = document.activeElement?.closest('.chapter');
+      const focus = traversing && !!oldChapter && oldChapter.id !== ids[i];
+      if (i >= 0) go(i, {historyMode: legacy ? 'replace' : false, instant: true, focus});
       else cancelPending();
+    };
+    // The browser can fire both events for one traversal. Align after archive
+    // panels have rendered and native focus/fragment navigation has settled.
+    const scheduleRestore = () => {
+      cancelPending();
+      const generation = navigationGeneration.current;
+      cancelAnimationFrame(restoreFrame);
+      restoreFrame = requestAnimationFrame(() => {
+        restoreFrame = 0;
+        if (generation === navigationGeneration.current) restore(true);
+      });
     };
     const sizeObserver = new ResizeObserver(() => {
       const el = document.getElementById(ids[index.current]);
@@ -267,22 +298,27 @@ export default function useExhibition(ids) {
     });
     ids.forEach(id => { const el = document.getElementById(id); if (el) sizeObserver.observe(el); });
     window.addEventListener('scroll', scheduleSync, {passive: true});
-    window.addEventListener('resize', sync);
+    window.addEventListener('resize', scheduleSync);
     window.addEventListener('wheel', onWheel, {passive: false});
     window.addEventListener('keydown', key);
-    window.addEventListener('popstate', restore);
+    window.addEventListener('popstate', scheduleRestore);
+    window.addEventListener('hashchange', scheduleRestore);
     restore();
     document.fonts?.ready.then(sync)?.catch?.(() => {});
     return () => {
       disposed = true;
       cancelPending();
       if (scrollFrame) cancelAnimationFrame(scrollFrame);
+      cancelAnimationFrame(restoreFrame);
+      clearTimeout(settleTimer);
+      history.scrollRestoration = previousRestoration;
       sizeObserver.disconnect();
       window.removeEventListener('scroll', scheduleSync);
-      window.removeEventListener('resize', sync);
+      window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', key);
-      window.removeEventListener('popstate', restore);
+      window.removeEventListener('popstate', scheduleRestore);
+      window.removeEventListener('hashchange', scheduleRestore);
     };
   }, [ids, derive, go, setGuided, cancelPending]);
 

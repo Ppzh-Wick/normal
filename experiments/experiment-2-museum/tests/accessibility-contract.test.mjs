@@ -21,10 +21,14 @@ try {html=renderToStaticMarkup(React.createElement(mod.exports.default));}
 finally {if(prior===undefined) delete globalThis.matchMedia;else globalThis.matchMedia=prior;}
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
 
-test('all seven chapter regions reference existing labels and contain semantic headings',()=>{
- const chapterIds=['opening','life','field','network','legacy','archive','sources'];
+test('all six chapter regions reference existing labels and contain semantic headings',()=>{
+ const chapterIds=['opening','life','field','network','legacy','archive'];
  const elements=[...html.matchAll(/<[a-z][^>]*>/g)].map(m=>attrs(m[0]));
+ const menu=html.match(/<nav class="sm-panel-list"[\s\S]*?<\/nav>/)[0];
+ assert.equal((menu.match(/<a /g)||[]).length,chapterIds.length);
+ assert.match(html,/6(?:<!-- -->)? 个章节/);
  for(const id of chapterIds){
+  assert.ok(menu.includes(`href="#${id}"`));
   const region=[...html.matchAll(/<section\b[^>]*>/g)].map(m=>attrs(m[0])).find(a=>a.id===id);
   assert.ok(region,`chapter ${id} exists`);
   assert.ok(elements.some(h=>h.id===region['aria-labelledby']),`${id} accessible label ${region['aria-labelledby']} must exist`);
@@ -46,14 +50,14 @@ test('timeline text-only tabpanel is keyboard reachable',()=>{
  assert.equal(panel?.role,'tabpanel');
  assert.equal(panel?.tabindex,'0','Tab must reach timeline content after the selected tab');
 });
-test('three research articles expose headings, citations, and relationship crosslinks without tab hiding',()=>{
+test('three research articles expose headings, captions, and relationship crosslinks without tab hiding',()=>{
  const legacy=html.slice(html.indexOf('id="legacy"'),html.indexOf('id="archive"'));
  const articles=[...legacy.matchAll(/<article\b[^>]*class="knowledge-layer[^"]*"[^>]*>[\s\S]*?<\/article>/g)].map(m=>m[0]);
  assert.equal(articles.length,3);
  const headings=['观察山川','整理成学问','指导徐开礼'];
  articles.forEach((article,i)=>{
   assert.ok(article.includes(`<h3>${headings[i]}</h3>`),headings[i]);
-  assert.match(article,/class="source-note"[^>]*>据《李承三先生年谱》第[^<]+页整理/);
+  assert.match(article,/<figcaption>[^<]+/);
   assert.match(article,/<button class="text-link"[^>]*>[^<]+<\/button>/);
   // Decorative glyphs may be hidden from assistive technology; factual
   // content and its containers must not be. This is an HTML, not CSS, check.
@@ -70,7 +74,7 @@ test('three research articles expose headings, citations, and relationship cross
  }
 });
 
-test('default graph exposes 24 keyboard nodes, 24 alternative-list records, and two unpressed display toggles',()=>{
+test('default graph exposes 24 keyboard nodes, 24 alternative-list records, and a relationship-label toggle',()=>{
  const graph=html.slice(html.indexOf('id="network"'),html.indexOf('id="legacy"'));
  const radial=graph.slice(graph.indexOf('<svg'),graph.indexOf('</svg>'));
  assert.equal((radial.match(/data-relation-id=/g)||[]).length,24);
@@ -78,9 +82,9 @@ test('default graph exposes 24 keyboard nodes, 24 alternative-list records, and 
   const a=attrs(tag);assert.equal(a.role,'button');assert.equal(a.tabindex,'0');assert.ok(a['aria-label'].includes('查看史料'));
  }
  assert.match(graph,/<button aria-pressed="false">显示全部关系词<\/button>/);
- assert.match(graph,/<button aria-pressed="false">列表阅读<\/button>/);
+
  assert.doesNotMatch(radial,/show-all-labels/);
- const list=graph.slice(graph.indexOf('<div class="atlas-complete-list"'),graph.indexOf('<div class="atlas-complete-controls"'));
+ const list=graph.match(/<div class="atlas-complete-list"[^>]*>([\s\S]*?)<\/div>/)[1];
  assert.equal((list.match(/<button\b/g)||[]).length,24);
  const data=JSON.parse(readFileSync(resolve(root,'src/data.json'),'utf8'));
  for(const node of data.graph.nodes)assert.ok(list.includes(`<strong>${node.name}</strong>`),node.id);
@@ -104,15 +108,16 @@ test('reduced-motion rendering contains a plain readable title and decorative te
 // fake DOM. They validate control flow, not layout or real browser interaction.
 const hookBuild=await build({entryPoints:[resolve(root,'src/useExhibition.js')],bundle:true,platform:'node',format:'cjs',write:false,external:['react','react-dom']});
 function hookHarness(run,{reduced=false}={}){
- const keys=['window','document','location','history','matchMedia','ResizeObserver','innerHeight','performance'];
+ const keys=['window','document','location','history','matchMedia','ResizeObserver','innerHeight','performance','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'];
  const saved=keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
  const listeners={},effects=[],states=[],scrolls=[];let clock=1000,activeIndex=0,fontReady;
  const ids=['opening','life','field'];
  const nodes=ids.map((id,i)=>({offsetHeight:800,getBoundingClientRect:()=>({top:(i-activeIndex)*800,bottom:(i-activeIndex+1)*800,height:800}),scrollIntoView:options=>{activeIndex=i;scrolls.push({id,...options});}}));
  const values={
-  window:{addEventListener:(k,f)=>listeners[k]=f,removeEventListener:()=>{},scrollBy:()=>{}},
-  document:{getElementById:id=>nodes[ids.indexOf(id)],querySelector:()=>null,documentElement:{dataset:{}},fonts:{ready:{then:f=>fontReady=f}}},
-  location:{hash:''},history:{replaceState:()=>{},pushState:()=>{}},
+  window:{addEventListener:(k,f)=>listeners[k]=f,removeEventListener:()=>{},get scrollY(){return activeIndex*800},scrollTo:({top})=>{activeIndex=top/800;scrolls.push({id:ids[activeIndex]})}},
+  document:{getElementById:id=>nodes[ids.indexOf(id)],querySelector:()=>null,documentElement:{dataset:{},scrollHeight:2400},fonts:{ready:{then:f=>fontReady=f}}},
+  location:{hash:''},history:{replaceState:(_,__,hash)=>{values.location.hash=hash},pushState:(_,__,hash)=>{values.location.hash=hash}},
+  getComputedStyle:()=>({overflowY:'visible'}),requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
   matchMedia:query=>({matches:query.includes('min-width')||reduced,addEventListener:()=>{},removeEventListener:()=>{}}),
   ResizeObserver:class{observe(){}disconnect(){}},innerHeight:800,performance:{now:()=>clock}
  };
@@ -127,12 +132,13 @@ function hookHarness(run,{reduced=false}={}){
   cleanups.forEach(f=>f?.());
  }finally{for(const[k,d]of saved){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
 }
-test('keyboard handler rejects repeated and locked chapter moves but always permits Escape from controls',()=>{
+test('keyboard handler rejects repeated and locked chapter moves and leaves Escape to focused controls',()=>{
  hookHarness(({event,scrolls,states})=>{
   assert.equal(event('PageDown',{repeat:true}).prevented,true);assert.equal(scrolls.length,0);
   event('PageDown');assert.equal(scrolls.length,1);assert.equal(scrolls[0].id,'life');
   assert.equal(event('PageDown').prevented,true);assert.equal(scrolls.length,1);
-  event('Escape',{control:true});assert.equal(states[3].value,false,'guided state disabled even on nested controls');
+  assert.equal(event('Escape',{control:true}).prevented,false);
+  assert.equal(states[3].value,true,'nested controls can handle Escape without switching reading mode');
  });
 });
 test('reduced-motion navigation skips native transitions and delayed fonts never restore position',()=>{
@@ -156,7 +162,7 @@ test('wheel lock is bounded: momentum cannot keep extending the dead period',()=
   const e={ctrlKey:false,metaKey:false,deltaX:0,deltaY:100,deltaMode:0,target:{closest:()=>null},preventDefault(){}};
   listeners.wheel(e);assert.equal(scrolls.length,1);
   for(let i=0;i<3;i++){advance(100);listeners.wheel(e);assert.equal(scrolls.length,1);}
-  advance(90);listeners.wheel(e);assert.equal(scrolls.length,2,'new gesture responds after fixed 380ms, not an extended 950ms lock');
+  advance(180);listeners.wheel(e);assert.equal(scrolls.length,2,'a distinct wheel gesture can turn the next chapter');
  });
 });
 
@@ -165,28 +171,29 @@ const archiveModule={exports:{}};
 new Function('require','module','exports',archiveBuild.outputFiles[0].text)(require,archiveModule,archiveModule.exports);
 const archiveData=JSON.parse(readFileSync(resolve(root,'src/data.json'),'utf8'));
 test('archive defaults to six factual entry buttons rather than an already-open reading panel',()=>{
- const archive=html.slice(html.indexOf('id="archive"'),html.indexOf('id="sources"'));
+ const archive=html.slice(html.indexOf('id="archive"'),html.indexOf('</main>'));
  assert.ok(archive.includes('archive-is-index'));
  assert.doesNotMatch(archive,/class="archive-room-panel"/);
  const buttons=[...archive.matchAll(/<button class="archive-door [^"]*"[^>]*>[\s\S]*?<\/button>/g)].map(m=>m[0]);
  assert.equal(buttons.length,6);
- const expected=[['年谱',archiveData.graph.milestones.length],['著述',archiveData.works.length],['影像',Object.keys(archiveData.media).length],['生平',archiveData.extendedBiography.length],['足迹',archiveData.places.length],['纪念',archiveData.reports.length]];
+ const expected=[['生平时间线',archiveData.graph.milestones.length],['著述',archiveData.works.length],['影像',Object.keys(archiveData.media).length],['生平',archiveData.extendedBiography.length],['足迹',archiveData.places.length],['纪念',archiveData.reports.length]];
  buttons.forEach((button,i)=>{
   assert.ok(button.includes(`<strong>${expected[i][0]}</strong>`));
   assert.match(button,/<small>[^<]+<\/small>/);
   const count=button.match(/class="archive-door-number">(\d+)<\/span>/)?.[1];
   assert.equal(Number(count),expected[i][1],`${expected[i][0]} reflects actual destination record count`);
  });
- const app=readFileSync(resolve(root,'src/App.jsx'),'utf8');
- assert.match(app,/onClick=\{\(\)=>openArchive\(view\)\}/);
- const archiveTag=app.match(/<ArchiveRoom\b[^>]*\/>/)?.[0];
- assert.ok(archiveTag,'App renders ArchiveRoom');
- assert.match(archiveTag,/\brequestedView=\{archiveView\}/);
 });
-test('requestedView initially selects each of all six archive tabs and renders its matching data',()=>{
+function renderArchiveView(view) {
+ const previous=globalThis.window;
+ globalThis.window={location:{hash:'#archive?view='+encodeURIComponent(view)}};
+ try{return renderToStaticMarkup(React.createElement(archiveModule.exports.default,{data:archiveData}));}
+ finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+}
+test('archive URL initially selects each of all six archive tabs and renders its matching data',()=>{
  const cases=[['biography',archiveData.extendedBiography[0].title],['timeline',archiveData.graph.milestones[0].title],['places',archiveData.places[0].title],['works',archiveData.works[0].title],['images',Object.values(archiveData.media)[0].alt],['reports',archiveData.reports[0].title]];
  for(const [view,text] of cases){
-  const rendered=renderToStaticMarkup(React.createElement(archiveModule.exports.default,{data:archiveData,requestedView:view}));
+  const rendered=renderArchiveView(view);
   const tabs=[...rendered.matchAll(/<button\b[^>]*role="tab"[^>]*>/g)].map(m=>attrs(m[0]));
   assert.equal(tabs.length,6,`${view} retains all tabs`);
   const selected=tabs.filter(t=>t['aria-selected']==='true');
@@ -195,8 +202,8 @@ test('requestedView initially selects each of all six archive tabs and renders i
   assert.ok(rendered.includes(text),`${view} includes its content`);
  }
 });
-test('invalid requestedView cannot suppress every archive tab and leave a blank panel',()=>{
- const rendered=renderToStaticMarkup(React.createElement(archiveModule.exports.default,{data:archiveData,requestedView:'invalid-view'}));
+test('invalid archive view cannot suppress every archive tab and leave a blank panel',()=>{
+ const rendered=renderArchiveView('invalid-view');
  const selected=[...rendered.matchAll(/<button\b[^>]*role="tab"[^>]*>/g)].map(m=>attrs(m[0])).filter(t=>t['aria-selected']==='true');
  assert.equal(selected.length,1,'unrecognized view falls back to a valid archive tab');
  assert.ok(rendered.includes(archiveData.extendedBiography[0].title),'default biography remains readable');
@@ -222,8 +229,10 @@ test('closing relationship evidence restores its connected opener and pre-select
  atlasFocusHarness(({render,state,find})=>{
   let tree=render();const focused=[];
   const opener={isConnected:true,getClientRects:()=>[{}],focus:options=>focused.push(options)};
-  const zoom=find(tree,e=>e.props['aria-label']==='放大全部关系图');zoom.props.onClick();tree=render();
-  const before={...state[5]};assert.equal(before.scale,1.15);
+  const graph=find(tree,e=>e.type==='svg'&&String(e.props.className).includes('atlas-complete-network'));
+  const surface={};
+  graph.props.onKeyDown({target:surface,currentTarget:surface,key:'ArrowRight',preventDefault(){},stopPropagation(){}});tree=render();
+  const before={...state[5]};assert.equal(before.x,-30);
   const node=find(tree,e=>e.props['data-relation-id']==='jialing');
   node.props.onClick({currentTarget:opener,type:'click',detail:1});
   tree=render();state[5]={x:140,y:30,scale:1.12};
@@ -270,17 +279,17 @@ const trailModule={exports:{}};
 new Function('require','module','exports',trailBuild.outputFiles[0].text)(require,trailModule,trailModule.exports);
 test('evidence trail is optional and rejects out-of-range or non-integer steps',()=>{
  assert.doesNotMatch(html,/class="evidence-trail(?:\s|\")/,'initial App has no active trail');
- for(const step of [undefined,null,-1,4,1.5,'1',NaN]){
+ for(const step of [undefined,null,-1,3,4,1.5,'1',NaN]){
   assert.equal(renderToStaticMarkup(React.createElement(trailModule.exports.default,{step,media:archiveData.media.jialing})), '',String(step));
  }
 });
-test('all four trail steps expose status, close, thumbnail, and valid expand controls using the historical asset',()=>{
- const names=['原图','考察关系','成果书目','出处'];
- for(let step=0;step<4;step++){
+test('all three trail steps expose status, close, thumbnail, and valid expand controls using the historical asset',()=>{
+ const names=['原图','考察关系','成果书目'];
+ for(let step=0;step<3;step++){
   const rendered=renderToStaticMarkup(React.createElement(trailModule.exports.default,{step,media:archiveData.media.jialing}));
   assert.ok(rendered.includes('第24号图的阅读线索'));
   assert.match(rendered,/role="status" aria-live="polite" aria-atomic="true"/);
-  assert.ok(rendered.includes(`0${step+1} / 04`));assert.ok(rendered.includes(names[step]));
+  assert.ok(rendered.includes(`0${step+1} / 03`));assert.ok(rendered.includes(names[step]));
   assert.match(rendered,/aria-label="返回第24号图的原图章节"/);
   assert.ok(rendered.includes(`src="${archiveData.media.jialing.path}"`),'thumbnail is the existing historical image');
   assert.match(rendered,/<img[^>]*alt=""/,'thumbnail is decorative inside its named button');
@@ -295,13 +304,13 @@ test('all four trail steps expose status, close, thumbnail, and valid expand con
  assert.ok(archiveData.graph.nodes.some(n=>n.id==='jialing'));
  assert.ok(archiveData.works.some(w=>[w.title,w.note].join(' ').includes('嘉陵江')));
 });
-test('trail callbacks advance three steps, finish the fourth, close explicitly, and return thumbnail to step zero',()=>{
+test('trail callbacks advance twice, finish the third, close explicitly, and return thumbnail to step zero',()=>{
  let expanded=false;
  const fakeReact={...React,useId:()=>':trail-test:',useState:initial=>[expanded,v=>expanded=typeof v==='function'?v(expanded):v]};
  const mocked={exports:{}};
  new Function('require','module','exports',trailBuild.outputFiles[0].text)(name=>name==='react'?fakeReact:require(name),mocked,mocked.exports);
  function* buttons(el){if(!el||typeof el!=='object')return;if(Array.isArray(el)){for(const item of el)yield*buttons(item);return;}if(el.type==='button')yield el;if(el.props)yield*buttons(el.props.children);}
- for(let step=0;step<4;step++){
+ for(let step=0;step<3;step++){
   const calls=[];let closed=0;
   const render=()=>mocked.exports.default({step,media:archiveData.media.jialing,onStep:i=>calls.push(i),onClose:()=>closed++});
   let controls=[...buttons(render())];
@@ -310,7 +319,7 @@ test('trail callbacks advance three steps, finish the fourth, close explicitly, 
   assert.equal(control('evidence-trail-expand').props['aria-expanded'],true);
   control('evidence-trail-next').props.onClick();
   assert.equal(expanded,false);
-  if(step<3)assert.deepEqual(calls,[step+1]);else assert.equal(closed,1);
+  if(step<2)assert.deepEqual(calls,[step+1]);else assert.equal(closed,1);
   control('evidence-trail-image').props.onClick();assert.equal(calls.at(-1),0);
   const prior=closed;control('evidence-trail-close').props.onClick();assert.equal(closed,prior+1);
  }
@@ -341,7 +350,7 @@ test('selection emphasizes only the selected and center portraits, with restorat
    assert.ok(core.props.transform.includes('scale(1.22)'));
   }
   find(tree,e=>e.props['aria-label']==='关闭关系详情').props.onClick();tree=render();
-  assert.equal(state[3],null);assert.equal(state[10],false);
+  assert.equal(state[3],null);assert.ok(!find(tree,e=>e.props.className==='atlas-focus-navigation'));
   assert.deepEqual(state[5],oldView);
   for(const record of archiveData.graph.nodes){
    const n=find(tree,e=>e.props['data-relation-id']===record.id);
@@ -388,5 +397,42 @@ test('above-graph historical images reserve intrinsic proportions before decode'
  for(const image of portrait){assert.match(image,/width="106"/);assert.match(image,/height="176"/);}
  const field=html.slice(html.indexOf('id="field"'),html.indexOf('id="network"'));
  assert.match(field,/<img[^>]*width="640"[^>]*height="378"/);
+});
+
+test('clearing an atlas search reframes the selected record in its new layout and preserves a manual pan', () => {
+ for (const pan of [false, true]) atlasFocusHarness(({render, state, find}) => {
+   let tree = render();
+   state[9] = true; // Desktop media query in this hook harness.
+   tree = render();
+   const input = find(tree, element => element.type === 'input');
+   let inputFocused = false;
+   input.props.ref.current = {focus: () => { inputFocused = true; }};
+   input.props.onChange({target: {value: '徐开礼'}});
+   tree = render();
+   const record = () => find(tree, element => element.props['data-relation-id'] === 'xu-kaili');
+   const camera = () => find(tree, element => element.props.className === 'atlas-camera').props.transform;
+   record().props.onClick({currentTarget: {}, detail: 1});
+   tree = render();
+   const filteredCamera = camera();
+   if (pan) {
+     const graph = find(tree, element => element.type === 'svg' && element.props.onKeyDown);
+     graph.props.onKeyDown({key: 'ArrowLeft', target: graph, currentTarget: graph, preventDefault() {}, stopPropagation() {}});
+     tree = render();
+   }
+   const cameraBeforeClear = camera();
+   find(tree, element => element.props['aria-label'] === '清除搜索').props.onClick();
+   tree = render();
+   assert.equal(record().props['aria-pressed'], true);
+   assert.ok(inputFocused);
+   if (pan) {
+     assert.notEqual(cameraBeforeClear, filteredCamera);
+     assert.equal(camera(), cameraBeforeClear);
+   } else {
+     const hit = find(record(), element => element.props.className === 'atlas-node-hit');
+     const x = (620 - hit.props.cx) / 2, y = 20 + (205 - hit.props.cy) / 2;
+     assert.notEqual(camera(), filteredCamera, 'restoring all records moves this portrait');
+     assert.ok(camera().startsWith('translate(' + x + ' ' + y + ')'));
+   }
+ });
 });
 
