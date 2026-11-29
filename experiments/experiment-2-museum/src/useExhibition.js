@@ -114,8 +114,7 @@ export default function useExhibition(ids) {
         return true;
       }
     });
-    // A wheel or held navigation key wait for the live chapter layers to finish.
-    // A directory click goes directly through go() and may interrupt them.
+    // Wheel gestures wait for the layers. A directory click may interrupt them.
     if (session.playing) {
       transitionRef.current = session;
       session.finished.then(() => {
@@ -292,18 +291,20 @@ export default function useExhibition(ids) {
       gesture.consumed = true;
       wheel.current = gesture;
     };
-    const key = e => {
-      if (!mode.current || document.querySelector('dialog:modal')) return;
-      if (e.target.closest('dialog,input,textarea,select,button,a,svg,[data-scroll-lock]')) return;
-      const direction = {PageDown: 1, ArrowDown: 1, PageUp: -1, ArrowUp: -1}[e.key];
-      if (!direction) return;
-      if (e.repeat || transitionRef.current || performance.now() < locked.current) { e.preventDefault(); return; }
-      const i = derive(), el = document.getElementById(ids[i]);
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      if (r.height > innerHeight + 100 && ((direction > 0 && r.bottom > innerHeight + 5) || (direction < 0 && r.top < -5))) return;
+    const preventChapterKeyScroll = e => {
+      if (!mode.current || e.defaultPrevented || !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'].includes(e.key)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('dialog:modal')) return;
+      if (e.target.isContentEditable || e.target.closest?.('input,textarea,select')) return;
+
+      // Let a focused list or evidence panel scroll within its own bounds.
+      const down = e.key === 'ArrowDown' || e.key === 'PageDown';
+      for (let node = e.target; node?.parentElement && node !== document.body; node = node.parentElement) {
+        if (node.scrollHeight <= node.clientHeight) continue;
+        const room = down ? node.scrollHeight - node.clientHeight - node.scrollTop : node.scrollTop;
+        if (room > 1 && /^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)) return;
+      }
+      // Native key repeats would otherwise scroll the document past a chapter edge.
       e.preventDefault();
-      if (ids[i + direction]) go(i + direction, {focus: true});
     };
     const restore = (traversing = false) => {
       const hash = location.hash.slice(1).split('?')[0];
@@ -333,7 +334,7 @@ export default function useExhibition(ids) {
     window.addEventListener('scroll', scheduleSync, {passive: true});
     window.addEventListener('resize', scheduleSync);
     window.addEventListener('wheel', onWheel, {passive: false});
-    window.addEventListener('keydown', key);
+    window.addEventListener('keydown', preventChapterKeyScroll);
     window.addEventListener('popstate', scheduleRestore);
     window.addEventListener('hashchange', scheduleRestore);
     restore();
@@ -349,7 +350,7 @@ export default function useExhibition(ids) {
       window.removeEventListener('scroll', scheduleSync);
       window.removeEventListener('resize', scheduleSync);
       window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('keydown', key);
+      window.removeEventListener('keydown', preventChapterKeyScroll);
       window.removeEventListener('popstate', scheduleRestore);
       window.removeEventListener('hashchange', scheduleRestore);
     };

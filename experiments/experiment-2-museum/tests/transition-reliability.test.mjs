@@ -236,7 +236,7 @@ test('wheel waits for the chapter layers to finish, while a directory choice can
     h.advance(1500); h.wheel();
     assert.equal(h.transitions.length, 1, 'a fresh wheel burst cannot truncate an unfinished animation');
     h.key('PageDown');
-    assert.equal(h.transitions.length, 1, 'the keyboard obeys the same animation lock');
+    assert.equal(h.transitions.length, 1, 'page keys never enqueue another chapter');
     const explicit = h.nav.go(4, {historyMode: 'push', focus: true});
     assert.equal(first.node.dataset.chapterLayer, undefined);
     h.transitions[1].finish(); first.finish();

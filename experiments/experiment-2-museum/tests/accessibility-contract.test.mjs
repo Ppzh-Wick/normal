@@ -117,7 +117,7 @@ function hookHarness(run,{reduced=false}={}){
   window:{addEventListener:(k,f)=>listeners[k]=f,removeEventListener:()=>{},get scrollY(){return activeIndex*800},scrollTo:({top})=>{activeIndex=top/800;scrolls.push({id:ids[activeIndex]})}},
   document:{getElementById:id=>nodes[ids.indexOf(id)],querySelector:()=>null,documentElement:{dataset:{},scrollHeight:2400},fonts:{ready:{then:f=>fontReady=f}}},
   location:{hash:''},history:{replaceState:(_,__,hash)=>{values.location.hash=hash},pushState:(_,__,hash)=>{values.location.hash=hash}},
-  getComputedStyle:()=>({overflowY:'visible'}),requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
+  getComputedStyle:node=>({overflowY:node.overflowY||'visible'}),requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
   matchMedia:query=>({matches:query.includes('min-width')||reduced,addEventListener:()=>{},removeEventListener:()=>{}}),
   ResizeObserver:class{observe(){}disconnect(){}},innerHeight:800,performance:{now:()=>clock}
  };
@@ -132,13 +132,32 @@ function hookHarness(run,{reduced=false}={}){
   cleanups.forEach(f=>f?.());
  }finally{for(const[k,d]of saved){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
 }
-test('keyboard handler rejects repeated and locked chapter moves and leaves Escape to focused controls',()=>{
+test('vertical keys never turn a guided chapter, including on repeat, and controls keep their own keys',()=>{
  hookHarness(({event,scrolls,states})=>{
-  assert.equal(event('PageDown',{repeat:true}).prevented,true);assert.equal(scrolls.length,0);
-  event('PageDown');assert.equal(scrolls.length,1);assert.equal(scrolls[0].id,'life');
-  assert.equal(event('PageDown').prevented,true);assert.equal(scrolls.length,1);
+  for(const key of ['ArrowDown','ArrowUp','PageDown','PageUp']){
+   assert.equal(event(key).prevented,true);
+   assert.equal(event(key,{repeat:true}).prevented,true);
+   assert.equal(event(key,{control:true}).prevented,false);
+  }
+  assert.equal(scrolls.length,0);
   assert.equal(event('Escape',{control:true}).prevented,false);
   assert.equal(states[3].value,true,'nested controls can handle Escape without switching reading mode');
+ });
+});
+test('a nested reader can use arrows inside the panel and cannot scroll the exhibition at its edges',()=>{
+ hookHarness(({listeners,scrolls})=>{
+  const panel={parentElement:{},scrollHeight:500,clientHeight:200,scrollTop:0,overflowY:'auto'};
+  const target={parentElement:panel,closest:()=>null};
+  const press=key=>{
+   const e={key,target,defaultPrevented:false,preventDefault(){this.defaultPrevented=true}};
+   listeners.keydown(e);return e.defaultPrevented;
+  };
+  assert.equal(press('ArrowDown'),false);
+  assert.equal(press('ArrowUp'),true);
+  panel.scrollTop=300;
+  assert.equal(press('ArrowDown'),true);
+  assert.equal(press('ArrowUp'),false);
+  assert.deepEqual(scrolls,[]);
  });
 });
 test('reduced-motion navigation skips native transitions and delayed fonts never restore position',()=>{
