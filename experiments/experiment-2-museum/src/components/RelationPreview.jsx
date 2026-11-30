@@ -25,13 +25,12 @@ function placeBeside(target, width, height, limits, obstacles) {
   );
 }
 
-export default function RelationPreview({ node, svgRef, previewNearNode, showLabels, view, frame }) {
+export default function RelationPreview({ node, svgRef, showLabels, view, frame }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const preview = ref.current, svg = svgRef.current;
     if (!preview || !svg) return;
     preview.dataset.placement = 'legend';
-    if (!previewNearNode) return;
     const slot = preview.parentElement;
     const id = CSS.escape(node.id);
     const target = svg.querySelector(`[data-relation-id="${id}"]`);
@@ -84,8 +83,7 @@ export default function RelationPreview({ node, svgRef, previewNearNode, showLab
       };
       // Include the full hit areas and relationship words, even while fading.
       const obstacles = [...svg.querySelectorAll('.atlas-node-hit,.atlas-node-portrait,.atlas-complete-name,.atlas-core-portrait,.atlas-core-name,.atlas-radial-relation')]
-        .filter(el => !el.classList.contains('atlas-radial-relation') || showLabels ||
-          el.parentElement.classList.contains('is-active') || Number(getComputedStyle(el).opacity) > 0.02)
+        .filter(el => !el.classList.contains('atlas-radial-relation') || showLabels || Number(getComputedStyle(el).opacity) > 0.02)
         .map(el => el.getBoundingClientRect());
       const point = placeBeside(target.getBoundingClientRect(), width, height, limits, obstacles);
       if (point) {
@@ -120,8 +118,8 @@ export default function RelationPreview({ node, svgRef, previewNearNode, showLab
       }
       document.fonts.removeEventListener('loadingdone', position);
     };
-  }, [node.id, node.relationSummary, svgRef, previewNearNode, showLabels, view.x, view.y, view.scale, frame]);
+  }, [node.id, node.relationHint, svgRef, showLabels, view.x, view.y, view.scale, frame]);
 
   return <span ref={ref} className="atlas-relation-preview" role="tooltip"
-    data-relation-preview={node.id} data-placement="legend">{node.relationSummary}</span>;
+    data-relation-preview={node.id} data-placement="legend">{node.relationHint}</span>;
 }

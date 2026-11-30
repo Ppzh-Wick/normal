@@ -412,12 +412,15 @@ test('all public atlas records describe the relationship shown on focus or hover
  assert.equal(published.length,24);
  for(const record of published){
   const source=archiveData.graph.nodes.find(n=>n.id===record.id);
+  assert.equal(record.relationHint,source.relationHint);
+  assert.ok(record.relationHint.includes('李承三'),record.id);
+  assert.ok(record.relationHint.length < record.relationSummary.length,record.id);
   assert.equal(record.relationSummary,source.relationSummary);
   assert.equal(record.relation,source.relation);
   assert.ok(record.relationSummary.includes('李承三'),record.id);
  }
- assert.match(published.find(n=>n.id==='stille').relationSummary,/施蒂勒是李承三.*老师/);
- assert.match(published.find(n=>n.id==='xu-kaili').relationSummary,/李承三推荐徐开礼.*主编/);
+ assert.match(published.find(n=>n.id==='stille').relationHint,/施蒂勒教李承三/);
+ assert.match(published.find(n=>n.id==='xu-kaili').relationHint,/李承三推荐徐开礼/);
 });
 
 test('a hovered link previews its own record without switching the open folio',()=>{
@@ -431,11 +434,12 @@ test('a hovered link previews its own record without switching the open folio',(
   assert.equal(preview().props.node.id,'arnold-heim');
   assert.equal(state[3].id,'stille');
   edge('arnold-heim').props.onMouseLeave();
-  assert.equal(preview().props.node.id,'stille');
+  assert.ok(!preview());
   node('xu-kaili').props.onFocus();
-  assert.equal(preview().props.node.relationSummary,node('xu-kaili').props['aria-description']);
+  assert.equal(preview().props.node.relationHint,node('xu-kaili').props['aria-description']);
   node('xu-kaili').props.onBlur();
-  assert.equal(preview().props.node.id,'stille');
+  assert.ok(!preview());
+  assert.equal(state[3].id,'stille');
  });
 });
 

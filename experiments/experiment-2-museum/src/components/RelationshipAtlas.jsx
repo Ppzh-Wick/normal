@@ -121,7 +121,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
       return (ai<0 ? 100 : ai) - (bi<0 ? 100 : bi);
     });
     const q=search.trim().toLocaleLowerCase();
-    return ordered.filter(n => (category==='all'||n.category===category) && (!q||[n.name,n.relation,n.relationSummary,n.subtitle,n.evidence,n.context,n.date].join(' ').toLocaleLowerCase().includes(q)));
+    return ordered.filter(n => (category==='all'||n.category===category) && (!q||[n.name,n.relation,n.relationHint,n.relationSummary,n.subtitle,n.evidence,n.context,n.date].join(' ').toLocaleLowerCase().includes(q)));
   }, [nodes, category, search]);
   useEffect(() => {
     const requestedId = selectedId || initialSelectedId;
@@ -202,8 +202,8 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
     if(selected){if(desktop)panel.show();else panel.showModal();}
   }, [desktop,isOverview,!!selected]);
   const previewId=hovered || keyboardPreview;
-  const preview=overviewNodes.find(n=>n.id===previewId) || selected;
-  const active=preview?.id;
+  const preview=overviewNodes.find(n=>n.id===previewId);
+  const active=preview?.id || selected?.id;
   const clearPreview=()=>{setHovered(null);setKeyboardPreview(null);};
   const previewFromKeyboard=node=>{
     setHovered(null);
@@ -320,7 +320,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
       <div className="atlas-hierarchy-key" role="list" aria-label={twoTiers?"图谱视觉层级：一级李承三，二级本类关系":"图谱视觉层级：一级李承三，二级人物，三级机构、研究和成果"}>
         <span role="listitem"><i className="tier-one" aria-hidden="true"/>一级 · 李承三</span><span role="listitem"><i className="tier-two" aria-hidden="true"/>{twoTiers?'二级 · 本类关系':'二级 · 人物内圈'}</span>{!twoTiers&&<span role="listitem"><i className="tier-three" aria-hidden="true"/>三级 · 机构 / 研究 / 成果外圈</span>}
       </div>
-      {desktop && preview && !isDragging && <RelationPreview node={preview} svgRef={svgRef} previewNearNode={preview.id===previewId} showLabels={showLabels} view={view} frame={frame}/>}
+      {desktop && preview && !isDragging && <RelationPreview node={preview} svgRef={svgRef} showLabels={showLabels} view={view} frame={frame}/>}
       </div>
       <div className="atlas-overview-tools"><button aria-pressed={showLabels} onClick={()=>{setShowLabels(!showLabels);requestAnimationFrame(()=>onNavigateWithin?.());}}>{showLabels?'隐藏关系词':'显示全部关系词'}</button></div>
     </div>
@@ -350,7 +350,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
               {portrait?.path&&<image href={portrait.path} x={620-HIERARCHY.overview.center.radius} y={205-HIERARCHY.overview.center.radius} width={HIERARCHY.overview.center.radius*2} height={HIERARCHY.overview.center.radius*2} clipPath={`url(#${uid}-all-portrait)`} preserveAspectRatio="xMidYMin slice"/>}
               </g>
               <text className="atlas-core-name" x="620" y={overviewCoreNameY(centerPortraitScale(selected?.id))} textAnchor="middle">李承三</text>
-              {overviewNodes.map((n,i)=>({n,i})).sort((a,b)=>Number(a.n.id===selected?.id)-Number(b.n.id===selected?.id)).map(({n,i})=>{const [x,y]=radialSlot(i,atlasLayout,overviewNodes);const media=n.media||data?.media?.[n.id];const geometry=nodeGeometry(n),depth=nodeDepthScale(n,i,atlasLayout,overviewNodes),label=names[i];return <g key={n.id} data-node="true" data-relation-id={n.id} data-node-tier={nodeTier(n)} data-depth-scale={depth.toFixed(4)} data-orbit-side={y<205?'far':'near'} role="button" tabIndex="0" aria-label={`${n.name}，查看史料`} aria-description={n.relationSummary} aria-pressed={selected?.id===n.id} className={`atlas-node atlas-complete-node ${active===n.id||selected?.id===n.id?'is-active':''} ${active&&active!==n.id&&selected?.id!==n.id?'is-muted':''} ${selected&&selected.id!==n.id?'is-defocused':''}`} onClick={e=>choose(n,e)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose(n,e);}}} onMouseEnter={()=>setHovered(n.id)} onMouseLeave={()=>setHovered(null)} onFocus={()=>previewFromKeyboard(n)} onBlur={()=>setKeyboardPreview(null)}>
+              {overviewNodes.map((n,i)=>({n,i})).sort((a,b)=>Number(a.n.id===selected?.id)-Number(b.n.id===selected?.id)).map(({n,i})=>{const [x,y]=radialSlot(i,atlasLayout,overviewNodes);const media=n.media||data?.media?.[n.id];const geometry=nodeGeometry(n),depth=nodeDepthScale(n,i,atlasLayout,overviewNodes),label=names[i];return <g key={n.id} data-node="true" data-relation-id={n.id} data-node-tier={nodeTier(n)} data-depth-scale={depth.toFixed(4)} data-orbit-side={y<205?'far':'near'} role="button" tabIndex="0" aria-label={`${n.name}，查看史料`} aria-description={n.relationHint} aria-pressed={selected?.id===n.id} className={`atlas-node atlas-complete-node ${active===n.id||selected?.id===n.id?'is-active':''} ${active&&active!==n.id&&selected?.id!==n.id?'is-muted':''} ${selected&&selected.id!==n.id?'is-defocused':''}`} onClick={e=>choose(n,e)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose(n,e);}}} onMouseEnter={()=>setHovered(n.id)} onMouseLeave={()=>setHovered(null)} onFocus={()=>previewFromKeyboard(n)} onBlur={()=>setKeyboardPreview(null)}>
                 <circle className="atlas-node-hit" cx={x} cy={y} r="32" fill="transparent" pointerEvents="all"/>
                 <g className="atlas-node-portrait" transform={portraitTransform(x,y,nodeFocusScale(selected?.id,n,i,atlasLayout,overviewNodes))}>
                 <g className="atlas-node-depth" transform={portraitTransform(x,y,depth)}>
@@ -364,7 +364,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
               </g></g>
               {compact&&!list&&(()=>{const index=overviewNodes.findIndex(n=>n.id===selected.id);if(index<0)return null;const[x,y]=radialSlot(index,atlasLayout,overviewNodes);const px=620+(x-620)*view.scale+view.x,py=205+(y-205)*view.scale+view.y,focusNode=overviewNodes[index],radius=(nodeGeometry(focusNode).halo*nodeDepthScale(focusNode,index,atlasLayout,overviewNodes)*nodeFocusScale(selected.id,focusNode,index,atlasLayout,overviewNodes)+3)*view.scale;return <g key={selected.id} className="atlas-folio-thread" aria-hidden="true" pointerEvents="none"><circle cx={px} cy={py} r={radius}/></g>;})()}
             </svg>
-            <div className="atlas-complete-list" aria-label="全部学术关系列表">{overviewNodes.map(n=><button key={n.id} aria-pressed={selected?.id===n.id} onClick={e=>choose(n,e)}><span><strong>{n.name}</strong><small>{n.relationSummary}</small></span><i aria-hidden="true">↗</i></button>)}</div>
+            <div className="atlas-complete-list" aria-label="全部学术关系列表">{overviewNodes.map(n=><button key={n.id} aria-pressed={selected?.id===n.id} onClick={e=>choose(n,e)}><span><strong>{n.name}</strong><small>{n.relationHint}</small></span><i aria-hidden="true">↗</i></button>)}</div>
 
           </> : <>
           <svg ref={svgRef} className="atlas-network" viewBox="0 15 960 505" role="group" aria-label="以李承三为中心的关系图。拖动平移，方向键平移，Tab键选择关系节点。" tabIndex="0" onKeyDown={keyGraph} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
@@ -384,7 +384,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
               </g>
               <rect x="416" y={304+(selected?14:0)} width="128" height="70" rx="2" fill="#111b42"/>
               <text className="atlas-core-name" x="480" y={333+(selected?14:0)} textAnchor="middle">李承三</text><text className="atlas-core-date" x="480" y={359+(selected?14:0)} textAnchor="middle">1899 — 1967</text>
-              {shown.map((n,i)=>({n,i})).sort((a,b)=>Number(a.n.id===selected?.id)-Number(b.n.id===selected?.id)).map(({n,i})=>{const[x,y]=SLOTS[i];const media=n.media||data?.media?.[n.id],geometry=nodeGeometry(n,false); const lines=n.name.length>10?(n.lines||[n.name.slice(0,8),n.name.slice(8)]):[n.name];return <g key={n.id} data-node="true" data-relation-id={n.id} data-node-tier={nodeTier(n)} role="button" tabIndex="0" aria-label={`${n.name}，查看史料`} aria-description={n.relationSummary} aria-pressed={selected?.id===n.id} className={`atlas-node ${active===n.id||selected?.id===n.id?'is-active':''} ${active&&active!==n.id&&selected?.id!==n.id?'is-muted':''} ${selected&&selected.id!==n.id?'is-defocused':''}`} onClick={e=>choose(n,e)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose(n,e);}}} onMouseEnter={()=>setHovered(n.id)} onMouseLeave={()=>setHovered(null)} onFocus={()=>previewFromKeyboard(n)} onBlur={()=>setKeyboardPreview(null)}>
+              {shown.map((n,i)=>({n,i})).sort((a,b)=>Number(a.n.id===selected?.id)-Number(b.n.id===selected?.id)).map(({n,i})=>{const[x,y]=SLOTS[i];const media=n.media||data?.media?.[n.id],geometry=nodeGeometry(n,false); const lines=n.name.length>10?(n.lines||[n.name.slice(0,8),n.name.slice(8)]):[n.name];return <g key={n.id} data-node="true" data-relation-id={n.id} data-node-tier={nodeTier(n)} role="button" tabIndex="0" aria-label={`${n.name}，查看史料`} aria-description={n.relationHint} aria-pressed={selected?.id===n.id} className={`atlas-node ${active===n.id||selected?.id===n.id?'is-active':''} ${active&&active!==n.id&&selected?.id!==n.id?'is-muted':''} ${selected&&selected.id!==n.id?'is-defocused':''}`} onClick={e=>choose(n,e)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();choose(n,e);}}} onMouseEnter={()=>setHovered(n.id)} onMouseLeave={()=>setHovered(null)} onFocus={()=>previewFromKeyboard(n)} onBlur={()=>setKeyboardPreview(null)}>
                 <circle className="atlas-node-hit" cx={x} cy={y} r="64" fill="transparent" pointerEvents="all"/>
                 <g className="atlas-node-portrait" transform={portraitTransform(x,y,nodeFocusScale(selected?.id,n,i,false,shown,false))}>
                 <circle className="atlas-node-halo" cx={x} cy={y} r={geometry.halo}/><circle className="atlas-node-disc" cx={x} cy={y} r={geometry.radius+1}/>
@@ -394,7 +394,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
               </g>;})}
             </g>
           </svg>
-          <div className="atlas-list" aria-label="关系节点列表">{shown.map(n=><button key={n.id} onClick={e=>choose(n,e)} className={selected?.id===n.id?'is-active':''}><span className="atlas-list-mark">{CATEGORY_MARKS[n.category]}</span><span><strong>{n.name}</strong><small>{n.relationSummary}</small></span><span aria-hidden="true">↗</span></button>)}</div>
+          <div className="atlas-list" aria-label="关系节点列表">{shown.map(n=><button key={n.id} onClick={e=>choose(n,e)} className={selected?.id===n.id?'is-active':''}><span className="atlas-list-mark">{CATEGORY_MARKS[n.category]}</span><span><strong>{n.name}</strong><small>{n.relationHint}</small></span><span aria-hidden="true">↗</span></button>)}</div>
           <div className="atlas-map-controls"><span>拖动探索 · 选择节点读史料</span></div>
           </>}
           {!shown.length&&<div className="atlas-empty">未找到相关记录。<button onClick={()=>{setSearch('');changeCategory('all');searchRef.current?.focus({preventScroll:true});}}>重置筛选</button></div>}

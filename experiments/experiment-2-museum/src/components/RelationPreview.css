@@ -23,7 +23,7 @@
 .atlas-relation-preview[data-placement="node"] {
   inset: var(--preview-y, 0) auto auto var(--preview-x, 0);
   transform: none;
-  max-width: 16em;
+  max-width: min(100%, 18em);
   padding: 7px 11px;
   border: 1px solid #adbad34d;
   border-radius: 4px;
