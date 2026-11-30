@@ -118,6 +118,7 @@ async function graphState(page) {
         focusVisible: node.matches(':focus-visible'),
         scale: scale(node),
         portraitScale: scale(node.querySelector('g.atlas-node-portrait')),
+        portraitWidth: node.querySelector('.atlas-planet-light')?.getBoundingClientRect().width,
         opacity: Number(style.opacity),
         filter: style.filter,
       };
@@ -128,6 +129,7 @@ async function graphState(page) {
       nodes,
       coreCount: svg.querySelectorAll('g.atlas-core-portrait').length,
       coreScale: scale(svg.querySelector('g.atlas-core-portrait')),
+      coreWidth: svg.querySelector('.atlas-core-portrait image')?.getBoundingClientRect().width,
       cameraScale: scale(camera),
       cameraTransform: camera?.getAttribute('transform'),
       hasFocus: atlas.classList.contains('atlas-has-focus'),
@@ -162,18 +164,16 @@ async function assertSelection(page, expected, { mobile = false, expectedCount }
     assert.equal(state.dialogModal, mobile, 'modal only below desktop breakpoint');
     for (const node of state.nodes) {
       closeTo(node.scale, 1, 'whole node must not grow: ' + node.label);
-      closeTo(node.portraitScale, node.selected ? 1.55 : 1, 'portrait: ' + node.label);
+      if (node.selected) closeTo(node.portraitWidth, state.coreWidth, 'selected pair portrait diameters', 0.5);
+      else closeTo(node.portraitScale, 1, 'peripheral portrait: ' + node.label);
       assert.equal(node.defocused, !node.selected, 'selection-only defocus class: ' + node.label);
       if (node.selected) {
         closeTo(node.opacity, 1, 'selected opacity');
         assert.ok(!/blur\((?!0(?:px)?\))/.test(node.filter), 'selected record remains sharp');
       } else if (!node.focusVisible) {
-        assert.ok(node.opacity >= 0.25 && node.opacity <= 0.4,
-          'unselected node is visibly dimmed: ' + node.opacity);
-        if (mobile) assert.ok(node.filter === 'none' || node.filter === 'blur(0px)',
-          'mobile uses opacity rather than a blur filter');
-        else assert.ok(/blur\(/.test(node.filter) && parseFloat(node.filter.match(/blur\(([\d.]+)/)?.[1]) >= 0.65,
-          'unselected desktop node is blurred: ' + node.filter);
+        assert.ok(mobile ? node.opacity >= 0.25 && node.opacity <= 0.4 : node.opacity >= 0.65 && node.opacity < 1,
+          'unselected node has appropriate contrast: ' + node.opacity);
+        assert.ok(node.filter === 'none' || node.filter === 'blur(0px)', 'peripheral labels remain sharp');
       }
     }
     return state;

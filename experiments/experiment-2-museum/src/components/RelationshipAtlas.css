@@ -292,7 +292,7 @@
   }
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-workspace,
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader:not(.atlas-all-view) .atlas-workspace{
-    grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
+    grid-template-columns:minmax(0,1fr) clamp(335px,31%,500px);
   }
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-map-column{
     padding-right:0;transition:none;overflow:hidden;
@@ -378,7 +378,10 @@
 
 /* Pair focus: local avatar scale, muted context, no full-graph blur surface. */
 .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-node.is-defocused {
-  opacity:.3;filter:blur(.8px);
+  opacity:.72;
+}
+@media(min-width:1000px){
+  .network .atlas-has-focus .atlas-node.is-defocused:not(:focus-visible) .atlas-node-portrait{opacity:.72}
 }
 .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-node.is-defocused:focus-visible {
   opacity:1;filter:none;

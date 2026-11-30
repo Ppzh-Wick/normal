@@ -236,7 +236,7 @@ test('invalid archive view cannot suppress every archive tab and leave a blank p
 const atlasBuild=await build({entryPoints:[resolve(root,'src/components/RelationshipAtlas.jsx')],bundle:true,jsx:'automatic',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'},external:['react','react-dom']});
 function atlasFocusHarness(run){
  const state=[],refs=[];let stateCursor=0,refCursor=0;
- const fakeReact={...React,useState:initial=>{const i=stateCursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v]},useRef:initial=>refs[refCursor++]??(refs[refCursor-1]={current:initial}),useEffect:()=>{},useMemo:f=>f(),useId:()=>':test:'};
+ const fakeReact={...React,useState:initial=>{const i=stateCursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v]},useRef:initial=>refs[refCursor++]??(refs[refCursor-1]={current:initial}),useEffect:()=>{},useLayoutEffect:()=>{},useMemo:f=>f(),useId:()=>':test:'};
  const module={exports:{}};
  new Function('require','module','exports',atlasBuild.outputFiles[0].text)(name=>name==='react'?fakeReact:require(name),module,module.exports);
  const saved=['requestAnimationFrame','document','matchMedia'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);

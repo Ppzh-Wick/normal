@@ -1,5 +1,5 @@
 import React from 'react';
-import {RINGS,ORBIT_TILT} from './relationHierarchy.mjs';
+import {atlasRings,ORBIT_TILT} from './relationHierarchy.mjs';
 
 // Static SVG lighting, not a simulated solar system or a claim about influence.
 // No visible track connects peripheral records: only the actual Li-to-record edges remain.
@@ -12,8 +12,8 @@ export function OrbitLightDefs({uid}){
   <radialGradient id={`${uid}-planet-shadow`}><stop stopColor="#010510" stopOpacity=".65"/><stop offset="1" stopColor="#010510" stopOpacity="0"/></radialGradient>
  </defs>;
 }
-export const OrbitTheatre=React.memo(function OrbitTheatre({uid,compact,twoTiers=false}){
- const rings=RINGS[compact?'compact':'full'];
+export const OrbitTheatre=React.memo(function OrbitTheatre({uid,layout,twoTiers=false}){
+ const rings=atlasRings(layout);
  return <g className="atlas-orbit-theatre" aria-hidden="true" pointerEvents="none">
   <ellipse className="atlas-star-ground" cx="620" cy="257" rx="144" ry="38" fill={`url(#${uid}-planet-shadow)`}/>
   <ellipse cx="620" cy="205" rx="190" ry="132" fill={`url(#${uid}-star-light)`}/>
