@@ -2,6 +2,9 @@ import {flushSync} from 'react-dom';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {runTransition} from './transitionCoordinator.js';
 import {writeExhibitionHash} from './exhibitionLocation.js';
+import {installPagedReading} from './pagedReading.js';
+
+const READING_MODE_KEY = 'experiment-2-museum.reading-mode';
 
 export function useMedia(query) {
   const [value, set] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
@@ -20,6 +23,12 @@ export default function useExhibition(ids) {
   const [active, setActive] = useState(0);
   const [guided, setGuidedState] = useState(true);
   const [long, setLong] = useState(false);
+  const [paged, setPagedState] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try { return window.localStorage.getItem(READING_MODE_KEY) === 'paged'; }
+    catch { return false; }
+  });
+  const pageController = useRef(null);
   const index = useRef(0), locked = useRef(0);
   const mode = useRef(true), preferences = useRef({desktop, reduced, guided});
   const transitionRef = useRef(null), navigationGeneration = useRef(0), focusFrame = useRef(0);
@@ -35,7 +44,7 @@ export default function useExhibition(ids) {
     focusWaitCleanup.current = null;
   }, []);
 
-  const cancelPending = useCallback(() => {
+  const cancelChapter = useCallback(() => {
     navigationGeneration.current += 1;
     transitionRef.current?.cancel();
     transitionRef.current = null;
@@ -43,6 +52,19 @@ export default function useExhibition(ids) {
     syncWhenSettled.current = null;
     locked.current = 0;
   }, [clearPendingFocus]);
+
+  const cancelPending = useCallback(() => {
+    pageController.current?.cancelTurn();
+    cancelChapter();
+  }, [cancelChapter]);
+
+  const setPaged = useCallback(next => {
+    if (next === paged) return;
+    cancelPending();
+    setPagedState(next);
+    try { window.localStorage.setItem(READING_MODE_KEY, next ? 'paged' : 'continuous'); }
+    catch { /* The selection still applies when the browser blocks storage. */ }
+  }, [paged, cancelPending]);
 
   const setGuided = useCallback(value => {
     const next = typeof value === 'function' ? value(preferences.current.guided) : value;
@@ -166,6 +188,16 @@ export default function useExhibition(ids) {
   }, [guided, desktop, reduced, cancelPending]);
 
   useEffect(() => {
+    if (!paged || !desktop || !guided) return;
+    const controller = installPagedReading({ids, reduced, cancelNavigation: cancelChapter});
+    pageController.current = controller;
+    return () => {
+      controller.destroy();
+      pageController.current = null;
+    };
+  }, [paged, desktop, guided, reduced, ids, cancelChapter]);
+
+  useEffect(() => {
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
     let scrollFrame = 0, restoreFrame = 0, settleTimer = 0, disposed = false;
@@ -196,7 +228,7 @@ export default function useExhibition(ids) {
     // Scrolling belongs to the browser. A vertical gesture can also take over
     // from a directory animation without losing the first movement.
     const interruptChapterAnimation = e => {
-      if (!transitionRef.current || !e.deltaY || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
+      if (pageController.current || !transitionRef.current || !e.deltaY || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
           Math.abs(e.deltaX) > Math.abs(e.deltaY) || document.querySelector('dialog:modal')) return;
       cancelPending();
       scheduleSync();
@@ -266,5 +298,5 @@ export default function useExhibition(ids) {
     };
   }, [ids, derive, go, setGuided, cancelPending]);
 
-  return {active, guided: guided && desktop, setGuided, go, cancelPending, reduced, desktop, long};
+  return {active, guided: guided && desktop, setGuided, paged: paged && desktop && guided, setPaged, go, cancelPending, reduced, desktop, long};
 }
