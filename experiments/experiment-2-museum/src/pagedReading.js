@@ -1,4 +1,5 @@
-const GESTURE_GAP_MS = 150;
+const GESTURE_GAP_MS = 260;
+const LIGHT_TAP_GAP_MS = 150;
 const POSITION_EPSILON = 1;
 
 const PAGE_MARGIN = 16;
@@ -233,8 +234,11 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
     // A new acceleration after the old flick has decayed can arrive before
     // the idle gap. An uninterrupted ramp or constant stream stays one swipe.
     const newFlick = gesture && !gesture.inPanel && gesture.last <= gesture.peak / 4 &&
-      amount >= Math.max(8, gesture.last * 3);
-    let fresh = !gesture || gap >= GESTURE_GAP_MS || detent || newFlick;
+      amount >= Math.max(3, gesture.last * 3);
+    // Rendering can delay a sample in the middle of a flick. Allow that gap
+    // without delaying two isolated light taps, a new acceleration or a reversal.
+    const lightTap = gesture?.single && gap >= LIGHT_TAP_GAP_MS && gesture.last <= 8 && amount <= 8;
+    let fresh = !gesture || gap >= GESTURE_GAP_MS || detent || newFlick || lightTap;
     if (!fresh && direction !== gesture.direction) {
       gesture.reverse += amount;
       fresh = gesture.inPanel || gesture.reverse >= 3;
@@ -245,9 +249,10 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
       }
     }
     if (fresh) {
-      gesture = {direction, time, last: amount, peak: amount, reverse: 0,
+      gesture = {direction, time, last: amount, peak: amount, reverse: 0, single: true,
         inPanel: canScrollInside(event.target, direction)};
     } else {
+      gesture.single = false;
       gesture.time = time;
       gesture.peak = Math.max(gesture.peak, amount);
       gesture.last = amount;
@@ -261,14 +266,22 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
   // Explicit navigation and manual scrolling take precedence over a page
   // still moving. The caller can also cancel before changing the route.
   const resetEvents = ['pointerdown', 'keydown', 'popstate', 'hashchange'];
-  for (const type of resetEvents) window.addEventListener(type, cancelTurn, true);
+  function cancelOnInput(event) {
+    const activatesButton = event.type === 'pointerdown' ||
+      (event.type === 'keydown' && (event.key === 'Enter' || event.key === ' '));
+    // Let the mode button's click capture the current frame before it cancels
+    // the animation and restores this exact offset in continuous reading.
+    if (activatesButton && event.target?.closest?.('[data-reading-mode-control]')) return;
+    cancelTurn();
+  }
+  for (const type of resetEvents) window.addEventListener(type, cancelOnInput, true);
   window.addEventListener('resize', resize);
   window.addEventListener('scrollend', rememberPage);
   window.addEventListener('scroll', observeScroll, {passive: true});
   window.addEventListener('wheel', onWheel, {passive: false});
-  return {cancelTurn, destroy() {
+  return {cancelTurn, isTurning: () => destination !== null, destroy() {
     cancelTurn();
-    for (const type of resetEvents) window.removeEventListener(type, cancelTurn, true);
+    for (const type of resetEvents) window.removeEventListener(type, cancelOnInput, true);
     window.removeEventListener('resize', resize);
     window.removeEventListener('scrollend', rememberPage);
     window.removeEventListener('scroll', observeScroll);

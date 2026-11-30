@@ -85,7 +85,7 @@ export default function App(){
   <a href="#opening" className="masthead-mark" onClick={e=>followChapterLink(e,()=>go(0))}><span className="mark-line"/>山河之间<small>李承三 · 实验2</small></a>
   <span className="masthead-caption">THE LANDSCAPE, THE LIFE</span>
   {nav.desktop && <div className="reading-mode-picker" role="group" aria-label="阅读方式">
-   <button type="button" aria-pressed={!nav.paged} onClick={()=>nav.setPaged(false)}>连续滚动</button>
+   <button type="button" data-reading-mode-control="" aria-pressed={!nav.paged} onClick={()=>nav.setPaged(false)}>连续滚动</button>
    <button type="button" aria-pressed={nav.paged} onClick={()=>nav.setPaged(true)}>整页翻阅</button>
   </div>}
   <button className="menu-toggle" onClick={()=>{nav.cancelPending();cancelPendingTransition();setMenu(!menu)}} aria-expanded={menu} aria-controls="chapter-menu">{menu?'关闭':'展览目录'}<span>{menu?'−':'+'}</span></button>

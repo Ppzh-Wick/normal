@@ -60,10 +60,14 @@ export default function useExhibition(ids) {
 
   const setPaged = useCallback(next => {
     if (next === paged) return;
+    // A moving page has no settled passage to anchor. Stop exactly where
+    // the reader clicked and hand that viewport back to native scrolling.
+    const interruptedY = !next && pageController.current?.isTurning() ? window.scrollY : null;
     cancelPending();
-    const position = captureReadingPosition(ids);
+    const position = interruptedY === null ? captureReadingPosition(ids) : null;
     flushSync(() => setPagedState(next));
-    restoreReadingPosition(ids, position, next);
+    if (interruptedY === null) restoreReadingPosition(ids, position, next);
+    else window.scrollTo({top: interruptedY, behavior: 'instant'});
     try { window.localStorage.setItem(READING_MODE_KEY, next ? 'paged' : 'continuous'); }
     catch { /* The selection still applies when the browser blocks storage. */ }
   }, [paged, cancelPending, ids]);

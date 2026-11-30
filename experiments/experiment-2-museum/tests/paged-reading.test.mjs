@@ -87,6 +87,31 @@ test('mouse detents advance one page per step, including backwards under reduced
   assert.ok(r.calls.every(call => call.behavior === 'instant'));
 });
 
+test('one delayed event in a trackpad flick does not make a second page; a new nudge or reversal still works', t => {
+  const r = reader(t, true);
+  const flick = [26, 38, 51, 65, 58, 50, 44, 38, 33, 29, 25, 22, 19, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+  for (let delayed = 1; delayed < flick.length; delayed++) {
+    r.controller.cancelTurn();
+    r.move(0);
+    r.calls.length = 0;
+    let time = 0;
+    flick.forEach((delta, i) => {
+      time += i === delayed ? 185 : 16;
+      r.send(time, delta);
+    });
+    assert.deepEqual(r.calls.map(call => call.top), [900], 'delay at sample ' + delayed);
+    r.send(time + 40, 3);
+    r.send(time + 56, -4);
+    assert.deepEqual(r.calls.map(call => call.top), [900, 1587, 900]);
+  }
+  r.controller.cancelTurn();
+  r.move(0);
+  r.calls.length = 0;
+  r.send(0, 4);
+  r.send(165, 4);
+  assert.deepEqual(r.calls.map(call => call.top), [900, 1587], 'separate light taps');
+});
+
 test('nested lists keep the gesture at their edges; horizontal input, forms and zoom stay native', t => {
   const r = reader(t, true);
   const panel = {parentElement:r.doc.body, scrollHeight:850, clientHeight:240, scrollTop:560,
@@ -116,4 +141,23 @@ test('manual position jumps supersede smooth destinations and changing the mode 
   r.controller.destroy();
   r.tick(600); assert.equal(r.win.scrollY, atCancellation);
   assert.equal(r.listeners.size, 0);
+});
+
+test('the continuous reading button can capture an unfinished turn before changing the layout', t => {
+  const r = reader(t);
+  const target = {closest: selector => selector === '[data-reading-mode-control]' ? target : null};
+  for (const activation of [{type:'pointerdown'}, {type:'keydown', key:'Enter'}, {type:'keydown', key:' '}]) {
+    r.send(10, 64);
+    r.tick(60);
+    r.listeners.get(activation.type)({...activation, target});
+    assert.equal(r.controller.isTurning(), true);
+    const offset = r.win.scrollY;
+    r.controller.cancelTurn();
+    r.tick(500);
+    assert.equal(r.controller.isTurning(), false);
+    assert.equal(r.win.scrollY, offset);
+  }
+  r.send(500, 64);
+  r.listeners.get('pointerdown')({type:'pointerdown', target:r.doc.body});
+  assert.equal(r.controller.isTurning(), false);
 });
