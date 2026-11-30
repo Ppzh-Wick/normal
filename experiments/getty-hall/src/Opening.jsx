@@ -12,10 +12,15 @@ export function useScene(ref, render) {
     if (!host) return;
     let frame = 0;
     let nearby = true;
+    let lastProgress = -1;
     const update = () => {
       frame = 0;
       const {top, height} = host.getBoundingClientRect();
-      render(clamp(-top / Math.max(1, height - innerHeight)), top);
+      const progress = clamp(-top / Math.max(1, height - innerHeight));
+      if (progress !== lastProgress) {
+        lastProgress = progress;
+        render(progress);
+      }
     };
     const queue = () => { if (nearby && !frame) frame = requestAnimationFrame(update); };
     const observer = new IntersectionObserver(([entry]) => {
@@ -101,14 +106,19 @@ const captions = [
   'Inside those folds is a room built around the orchestra.',
   'Follow the hall from the seats to the skin, then up to the organ.',
 ];
+// The prologue is encoded at 24 fps. Seek once per distinct source frame.
+const prologueFps = 24;
 export function Prologue() {
   const scene=useRef(null), frame=useRef(null), video=useRef(null), target=useRef(0);
   const [ready,setReady]=useState(false);
   function sync() {
     const v=video.current;
     if (!v || !Number.isFinite(v.duration) || v.seeking || limitedMotion()) return;
-    const next=Math.max(0, Math.min(v.duration-.06, target.current*v.duration));
-    if (Math.abs(v.currentTime-next)>.075) v.currentTime=next;
+    const lastFrame = Math.max(0, Math.round(v.duration * prologueFps) - 1);
+    const frameIndex = Math.round(target.current * lastFrame);
+    if (Math.floor(v.currentTime * prologueFps) !== frameIndex) {
+      v.currentTime = (frameIndex + .05) / prologueFps;
+    }
   }
   const render=React.useCallback(p=>{
     target.current=p;

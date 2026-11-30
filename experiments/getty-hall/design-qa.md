@@ -9,8 +9,9 @@ Run `npm ci` and `npm run dev` to open the experiment from this directory. `npm 
 | Interaction | Check |
 | --- | --- |
 | Opening | The orange field, upper drawing, independently stretched two-line title and corner navigation were compared side by side. All 16 letters rendered. The 71 architectural strokes appear progressively. Silence, sound entry and ordinary scrolling all lead into the experience. |
-| Prologue | The scroll position drives a native video element. One forward and reverse test sampled 4.96, 9.55 and 6.14 seconds. The pointer remains free to scroll away at either end. |
+| Prologue | The scroll position drives a native video element. In the current build, a 120 CSS pixel wheel movement advances about 0.46 seconds at a 1440 × 900 viewport. Reversing the input returns the video to its original frame. The pointer remains free to scroll away at either end. |
 | Chapters | The coral menu navigates to each film. All three played locally. Each offers three selectable shots. Covering the player or leaving its section pauses playback. The editorial title sweeps across the previous scene and retreats on reverse scroll. |
+| Desktop gesture pacing | At 1440 × 900, the same 120 CSS pixel wheel input advances the opening by 8.6%, the chapter card by 10.3%, and the editorial sheet by 6.0% of its width. The previous build advanced by 17.8%, 20.5%, and 14.1%, respectively. A symmetric reverse gesture restored the starting position in all three scenes. |
 | Models | The auditorium, metal shell and organ each render a distinct scene. Mouse dragging changes the view, Home restores the camera and the wheel scrolls normally over the scene. With WebGL unavailable the photograph stands in for the model. |
 | Collection | Nine local photographs open in the detail view. The thumbnail rail, previous/next, metadata, original-source link and Escape work. Closing returns focus to the item. |
 | Desktop layout | The production client had no horizontal overflow at 1024, 1280 or 1512 CSS pixels in Chromium. The integrated playback and navigation run reported zero JavaScript errors or failed HTTP responses. |

@@ -5,6 +5,29 @@ import {Story} from './Story.jsx';
 import {Menu, Archive, Detail} from './Archive.jsx';
 
 const reading = new URLSearchParams(location.search).get('reading') === '1';
+const headerSampleX = .55;
+
+function measureNavigation() {
+  const y = window.scrollY;
+  const headerSampleY = Math.min(65, innerHeight * .15);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sections = Array.from(document.querySelectorAll('main > section[id]'), element => ({
+    id: element.id, top: element.getBoundingClientRect().top + y,
+  }));
+  const darkSurfaces = Array.from(document.querySelectorAll('.prologue, .chapter-turn, .conclusion'), element => {
+    const rect = element.getBoundingClientRect();
+    const top = rect.top + y;
+    let end = rect.bottom + y - headerSampleY;
+    if (element.classList.contains('chapter-turn')) {
+      // The solid editorial sheet slides left across the pinned film. Keep the
+      // toolbar light only while the film is visible at the sampling position.
+      const wipeAtHeader = 1 - headerSampleX;
+      end = reducedMotion ? top + innerHeight - headerSampleY : top + (rect.height - innerHeight) * wipeAtHeader;
+    }
+    return {start: top - headerSampleY, end};
+  });
+  return {sections, darkSurfaces, sectionProbe: Math.min(innerHeight * .28, 230)};
+}
 
 function useSound() {
   const [enabled,setEnabled]=useState(false);
@@ -86,13 +109,14 @@ function ChapterTitle({chapter, readingMode}) {
 function Chapter({chapter,blocked, readingMode}) {
   const ref=useRef(null),trigger=useRef(null),turn=useRef(null),veil=useRef(null);
   const [covered,setCovered]=useState(false);
-  const renderTurn=useCallback(p=>{
-    const fraction=Math.max(0,Math.min(1,(p-.07)/.86));
-    if(veil.current) {
-      veil.current.style.setProperty('--wipe', String(fraction));
-      veil.current.style.pointerEvents=fraction>.98?'auto':'none';
-    }
-    setCovered(previous=>previous===(fraction>.97)?previous:fraction>.97);
+  const previousWipe=useRef(-1);
+  const renderTurn=useCallback(fraction=>{
+    const previous=previousWipe.current;
+    if (!veil.current || fraction===previous) return;
+    previousWipe.current=fraction;
+    veil.current.style.setProperty('--wipe', String(fraction));
+    if ((previous>.98)!==(fraction>.98)) veil.current.style.pointerEvents=fraction>.98?'auto':'none';
+    if ((previous>.97)!==(fraction>.97)) setCovered(fraction>.97);
   },[]);
   useScene(turn,renderTurn);
   const [active,setActive]=useState(false),[model,setModel]=useState(false);
@@ -130,38 +154,68 @@ export function App() {
   const [entered,setEntered]=useState(reading || Boolean(location.hash)),[modal,setModal]=useState(null);
   const [section,setSection]=useState('opening'), [lightHeader,setLightHeader]=useState(false);
   const dialog=useRef(null),focusBefore=useRef(null),destination=useRef(null);
+  const layout=useRef(null),lastHeader=useRef({section:'opening',light:false});
+  const hasEntered=useRef(entered);
   const sound=useSound();
-  function enter(on){setEntered(true);sound.change(on);}
+  const markEntered=useCallback(()=>{
+    if (hasEntered.current) return;
+    hasEntered.current=true;
+    setEntered(true);
+  },[]);
+  function enter(on){markEntered();sound.change(on);}
   useEffect(()=>{
     if (entered) return;
-    const timer=setTimeout(()=>setEntered(true),3200);
+    const timer=setTimeout(markEntered,3200);
     return ()=>clearTimeout(timer);
-  },[entered]);
+  },[entered,markEntered]);
   const close=useCallback(()=>setModal(null),[]);
   function show(value) {focusBefore.current=document.activeElement;setModal(value);}
   const updateSection=useCallback(()=>{
-    const probe=Math.min(innerHeight*.28,230);
+    if (!layout.current) layout.current=measureNavigation();
+    const {sections,darkSurfaces,sectionProbe}=layout.current;
+    const y=window.scrollY;
     let id='opening';
-    for (const el of document.querySelectorAll('main > section[id]')) {
-      if(el.getBoundingClientRect().top<=probe)id=el.id;
+    for (const section of sections) {
+      if (section.top>y+sectionProbe) break;
+      id=section.id;
     }
-    setSection(id);
-    const underHeader=document.elementFromPoint(innerWidth * .55, Math.min(65, innerHeight * .15));
-    if (!document.querySelector('dialog[open]')) setLightHeader(Boolean(underHeader?.closest('.story-frame, .prologue, .conclusion')));
-    if(window.scrollY>30)setEntered(true);
-  },[]);
+    if (id!==lastHeader.current.section) {
+      lastHeader.current.section=id;
+      setSection(id);
+    }
+    if (!dialog.current?.open) {
+      const light=darkSurfaces.some(range=>y>=range.start && y<range.end);
+      if (light!==lastHeader.current.light) {
+        lastHeader.current.light=light;
+        setLightHeader(light);
+      }
+    }
+    if (y>30) markEntered();
+  },[markEntered]);
   useEffect(()=>{
     let queued=0;
     const update=()=>{if(!queued)queued=requestAnimationFrame(()=>{queued=0;updateSection();});};
-    window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);
+    const invalidate=()=>{layout.current=null;update();};
+    const resize=new ResizeObserver(invalidate);
+    document.querySelectorAll('main, main > section, .chapter-card-track, .chapter-turn').forEach(el=>resize.observe(el));
+    const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+    motion.addEventListener('change',invalidate);
+    window.addEventListener('scroll',update,{passive:true});
+    window.addEventListener('resize',invalidate);
     update();
-    return ()=>{cancelAnimationFrame(queued);window.removeEventListener('scroll',update);window.removeEventListener('resize',update);};
+    return ()=>{
+      cancelAnimationFrame(queued);
+      resize.disconnect();
+      motion.removeEventListener('change',invalidate);
+      window.removeEventListener('scroll',update);
+      window.removeEventListener('resize',invalidate);
+    };
   },[updateSection]);
   useEffect(()=>{sound.tune(section);},[section,sound.enabled,sound.tune]);
   function move(id){
     const node=document.getElementById(id);
     if(!node)return;
-    setEntered(true);
+    markEntered();
     const target=(!reading && node.classList.contains('chapter') && node.querySelector('.story-frame')) || node;
     target.scrollIntoView({behavior:'instant',block:'start'});
     updateSection();
@@ -202,7 +256,7 @@ export function App() {
     <header className={'topbar'+(lightHeader?' light':'')}>
       <button className="wordmark" onClick={()=>navigate('opening')} aria-label="Return to opening">Study</button>
       {current && <span className="header-chapter">Chapter {current.number}<br/>{current.title}</span>}
-      <div className="tools"><button className="sound-toggle" aria-pressed={sound.enabled} onClick={()=>{setEntered(true);sound.change(!sound.enabled);}}>Sound <span aria-hidden="true">{sound.enabled?'●':'○'}</span> {sound.enabled?'On':'Off'}</button><button onClick={()=>show({kind:'menu'})}>[Menu]</button></div>
+      <div className="tools"><button className="sound-toggle" aria-pressed={sound.enabled} onClick={()=>{markEntered();sound.change(!sound.enabled);}}>Sound <span aria-hidden="true">{sound.enabled?'●':'○'}</span> {sound.enabled?'On':'Off'}</button><button onClick={()=>show({kind:'menu'})}>[Menu]</button></div>
     </header>
     <main className={reading?'read-mode':''}>
       {reading?<section id="opening" className="reading-title"><h1>Sculpting Harmony</h1><p>A study of Walt Disney Concert Hall</p><a href="./">Interactive edition</a></section>:<><Opening onEnter={enter} entered={entered}/><Prologue/></>}
