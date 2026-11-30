@@ -69,6 +69,23 @@
     gap:20px;padding-block:6px;border-top:1px solid var(--atlas-line)
   }
   .network .atlas-legend-toolbar .atlas-hierarchy-key{padding:0}
+  .network .atlas-search-feedback{
+    display:flex;align-items:center;gap:16px;
+    color:#d4deed;font:500 12px/1.4 var(--sans,sans-serif);
+  }
+  .network .atlas-search-feedback button{
+    display:inline-flex;align-items:center;gap:8px;padding:3px 0;
+    color:#ffe0bc;text-underline-offset:3px;
+  }
+  .network .atlas-search-feedback button:hover{text-decoration:underline}
+  .network .atlas-search-feedback kbd{font:inherit;color:#c4cad7}
+  .atlas-legend-slot:has(> [data-placement="legend"]) .atlas-search-feedback{visibility:hidden}
+  .network .atlas-search:focus-within{border-color:#ffb895}
+  .network .atlas-observatory [data-search-match] .atlas-complete-name{fill:#ffcea6}
+  .network .atlas-observatory [data-search-match] .atlas-node-halo{stroke:#ffbd88;stroke-opacity:1;stroke-width:2}
+  .network .atlas-overview-canvas:has(.atlas-empty) .atlas-complete-network{visibility:hidden}
+  .network .atlas-empty{background:transparent;border:0;color:#e1e4ed}
+  .network .atlas-empty button{color:#ffcba4;text-decoration:underline;text-underline-offset:3px}
   .network .atlas-workspace{grid-area:3 / 1 / 4 / -1}
 }
 @media (min-width:1000px) and (max-width:1150px){

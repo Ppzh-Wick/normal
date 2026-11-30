@@ -310,6 +310,39 @@ test('graph drag batches pointer events and flushes the final view at release',(
  });
 });
 
+test('a desktop link opens only on a short release on the same link',()=>{
+ atlasFocusHarness(({render,state,find})=>{
+  state[9]=true;
+  const graph=()=>find(render(),el=>el.type==='svg'&&el.props.onPointerDown).props;
+  const edge={dataset:{edgeId:'stille'}};
+  const target={closest:selector=>selector==='[data-edge-id]'?edge:null};
+  const surface={getScreenCTM:()=>({a:1}),setPointerCapture(){}};
+  const down=()=>graph().onPointerDown({button:0,pointerId:1,clientX:40,clientY:30,target,currentTarget:surface});
+  const end=(type,x)=>({type,pointerId:1,clientX:x,clientY:30,currentTarget:surface});
+  down();graph().onPointerCancel(end('pointercancel',40));assert.equal(state[3],null);
+  down();graph().onLostPointerCapture(end('lostpointercapture',40));assert.equal(state[3],null);
+  document.elementFromPoint=()=>null;
+  down();graph().onPointerUp(end('pointerup',42));assert.equal(state[3],null);
+  document.elementFromPoint=()=>target;
+  down();graph().onPointerMove(end('pointermove',62));graph().onPointerUp(end('pointerup',40));
+  assert.equal(state[3],null);assert.equal(state[5].x,22);
+  down();graph().onPointerMove(end('pointermove',42));graph().onPointerUp(end('pointerup',42));
+  assert.equal(state[3].id,'stille');
+ });
+});
+test('restoring a node after pointer dismissal keeps its tooltip closed while keyboard dismissal previews it',()=>{
+ for(const detail of [1,0])atlasFocusHarness(({render,state,find})=>{
+  state[9]=true;
+  const node=()=>find(render(),el=>el.props['data-relation-id']==='stille');
+  let restored=false;
+  const opener={isConnected:true,getClientRects:()=>[{}],focus(){restored=true;node().props.onFocus();}};
+  node().props.onClick({type:'click',detail:1,currentTarget:opener});
+  find(render(),el=>el.props['aria-label']==='关闭关系详情').props.onClick({type:'click',detail});
+  assert.ok(restored);assert.equal(state[3],null);
+  assert.equal(find(render(),el=>el.props.svgRef&&el.props.node)?.props.node.id,detail===0?'stille':undefined);
+ });
+});
+
 const trailBuild=await build({entryPoints:[resolve(root,'src/components/EvidenceTrail.jsx')],bundle:true,jsx:'automatic',platform:'node',format:'cjs',write:false,loader:{'.css':'empty'},external:['react','react-dom']});
 const trailModule={exports:{}};
 new Function('require','module','exports',trailBuild.outputFiles[0].text)(require,trailModule,trailModule.exports);
@@ -402,7 +435,12 @@ test('hover and keyboard focus do not change the selected pair',()=>{
   find(tree,e=>e.props['data-relation-id']==='stille').props.onClick({currentTarget:{isConnected:false},type:'click',detail:1});
   tree=render();find(tree,e=>e.props['data-relation-id']==='berlin').props.onMouseEnter();tree=render();
   const chosen=find(tree,e=>e.props['data-relation-id']==='stille'),other=find(tree,e=>e.props['data-relation-id']==='berlin');
-  assert.ok(chosen.props.className.includes('is-active'));assert.ok(other.props.className.includes('is-defocused'));
+  assert.equal(chosen.props['aria-pressed'],true);assert.ok(chosen.props.className.includes('is-active'));
+  assert.equal(other.props['aria-pressed'],false);assert.ok(other.props.className.includes('is-active'));
+  assert.ok(!other.props.className.includes('is-defocused'));
+  const pinned=find(tree,e=>e.props['data-edge-id']==='stille'),preview=find(tree,e=>e.props['data-edge-id']==='berlin');
+  assert.ok(pinned.props.className.includes('is-selected'));assert.ok(!pinned.props.className.includes('is-muted'));
+  assert.ok(preview.props.className.includes('is-active'));assert.ok(!preview.props.className.includes('is-selected'));
   assert.ok(find(other,e=>e.props.className==='atlas-node-portrait').props.transform.includes('scale(1)'));
  });
 });
@@ -469,6 +507,39 @@ test('above-graph historical images reserve intrinsic proportions before decode'
  for(const image of portrait){assert.match(image,/width="106"/);assert.match(image,/height="176"/);}
  const field=html.slice(html.indexOf('id="field"'),html.indexOf('id="network"'));
  assert.match(field,/<img[^>]*width="640"[^>]*height="378"/);
+});
+
+test('desktop search opens a clear name match and leaves broad searches and IME confirmation alone', () => {
+ atlasFocusHarness(({render,state,find})=>{
+  state[9]=true;
+  const input=()=>find(render(),e=>e.type==='input');
+  const search=value=>input().props.onChange({target:{value}});
+  const enter=(nativeEvent={})=>input().props.onKeyDown({key:'Enter',type:'keydown',currentTarget:{},preventDefault(){},nativeEvent});
+  search(' 李 ');
+  enter();
+  assert.equal(state[3],null);
+  search('徐开礼');
+  enter({isComposing:true});
+  enter({keyCode:229});
+  assert.equal(state[3],null);
+  enter();
+  assert.equal(state[3].id,'xu-kaili');
+  search('施蒂勒');
+  enter();
+  assert.equal(state[3].id,'stille');
+ });
+});
+
+test('clearing an empty search keeps the chosen category', () => {
+ atlasFocusHarness(({render,state,find})=>{
+  state[9]=true;
+  const category=archiveData.graph.categories[0];
+  find(render(),e=>e.type==='button'&&e.props.children===category.label).props.onClick();
+  find(render(),e=>e.type==='input').props.onChange({target:{value:'no-record-123'}});
+  find(render(),e=>e.type==='button'&&e.props.children==='清除关键词').props.onClick();
+  assert.equal(state[0],category.id);
+  assert.equal(state[1],'');
+ });
 });
 
 test('clearing an atlas search reframes the selected record in its new layout and preserves a manual pan', () => {

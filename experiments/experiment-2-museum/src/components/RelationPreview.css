@@ -5,6 +5,12 @@
   z-index: 3;
 }
 
+@media (min-width: 1000px) {
+  .atlas-radial-link { cursor: pointer; }
+  .atlas-is-dragging .atlas-complete-network,
+  .atlas-is-dragging .atlas-radial-link { cursor: grabbing; }
+}
+
 .atlas-relation-preview {
   position: absolute;
   inset: 50% auto auto 0;

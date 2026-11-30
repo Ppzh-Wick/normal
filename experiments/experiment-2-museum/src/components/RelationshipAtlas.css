@@ -214,14 +214,11 @@
 .network .atlas-observatory .atlas-evidence-eyebrow {position:relative;z-index:1;margin-bottom:25px;font-size:9px;letter-spacing:.17em;color:#af9878}
 .network .atlas-observatory .has-selection .atlas-evidence-eyebrow {color:#715a3e;border-bottom:1px solid #8f795d51;padding-bottom:15px}
 .network .atlas-observatory .atlas-evidence-eyebrow button {font:24px/1 var(--sans);color:inherit;padding:2px 0 2px 12px}
-.network .atlas-observatory .atlas-sheet-index {float:right;margin:-6px 0 10px 14px;font:77px/.88 Georgia,serif;letter-spacing:-.055em;color:#c8bea9}
-.network .atlas-observatory .atlas-sheet-index span {display:block;margin:0 0 10px 3px;font:8px var(--sans);letter-spacing:.12em;color:#7e7059}
 .network .atlas-observatory .has-selection .atlas-source-status {min-height:62px;border-color:#ad8d60;font-size:10px;line-height:1.8;color:#69644f;padding-left:10px;margin-bottom:30px}
 .network .atlas-observatory .has-selection .atlas-source-status span {font-size:10px;color:#797464}
 .network .atlas-observatory .has-selection .atlas-relation {clear:both;display:block;font-size:12px;letter-spacing:.16em;color:#8d653d}
 .network .atlas-observatory .has-selection h3 {font-size:36px;line-height:1.35;letter-spacing:-.025em;margin:9px 0 14px;color:#262e28}
-.network .atlas-observatory .has-selection .atlas-subtitle {font-size:12px;line-height:1.8;color:#666b5c;margin-bottom:9px}
-.network .atlas-observatory .has-selection .atlas-date {font:12px/1.8 var(--sans);color:#8c6d47;margin-bottom:27px}
+.network .atlas-observatory .has-selection .atlas-date {margin:0;font:12px/1.6 var(--sans);letter-spacing:.02em;color:#8c6d47}
 .network .atlas-observatory .has-selection h4 {font-size:10px;letter-spacing:.18em;color:#7b6343;margin-top:26px}
 .network .atlas-observatory .has-selection .atlas-prose {font-size:14px;line-height:2;color:#363e32}
 .network .atlas-observatory .has-selection .atlas-context {border-top:1px solid #817a6135;padding-top:14px;margin-top:24px}
@@ -281,7 +278,7 @@
 
 /* Spatial folio prototype. The paper owns a grid track, never covers the field.
    Higher specificity deliberately protects this component from expressive.css. */
-.atlas-spatial-reader .atlas-folio-note{display:none}
+
 .atlas-spatial-reader .atlas-folio-thread{display:none}
 @media(min-width:1000px){
   .atlas-evidence{overscroll-behavior-y:auto}
@@ -312,11 +309,9 @@
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-evidence-eyebrow button{
     width:38px;height:38px;border:1px solid #84715455;padding:0;font-size:28px;
   }
-  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-folio-note{
-    display:block;font:10px/1.6 var(--sans,sans-serif);letter-spacing:.08em;color:#756b57;margin:0 0 25px;
-  }
+
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection h3{font-size:clamp(34px,3.6vw,58px);line-height:1.18;margin:12px 0 18px}
-  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-sheet-index{font-size:94px;color:#b9ac91}
+
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-prose{font-size:15px;line-height:2.05}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-source-status{margin-bottom:30px}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-map-top{display:flex;flex-wrap:wrap;gap:12px;padding-top:16px}
@@ -355,14 +350,9 @@
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-evidence.has-selection{padding:16px clamp(22px,2.5vw,38px) 32px}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-evidence-eyebrow{top:-16px;margin-bottom:12px;padding:0 0 8px;min-height:37px}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-evidence-eyebrow button{width:30px;height:30px;font-size:24px}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-folio-note{margin-bottom:12px;font-size:9px}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-sheet-index{font-size:48px;margin:0 0 5px 12px}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .atlas-sheet-index span{margin-bottom:6px;font-size:8px}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-source-status{min-height:43px;margin-bottom:12px;font-size:10px;line-height:1.7}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-relation{font-size:11px}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection h3{font-size:clamp(32px,3.2vw,48px);margin:6px 0 9px;line-height:1.2}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-subtitle{margin-bottom:5px;line-height:1.7}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-date{margin-bottom:12px;font-size:11px}
+ .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection h3{font-size:clamp(32px,3.2vw,48px);margin:14px 0 16px;line-height:1.2}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection h4{margin-top:14px;margin-bottom:7px}
 }
 
@@ -395,6 +385,26 @@
 }
 @media(max-width:999px) {
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-node.is-defocused {filter:none;opacity:.3}
+}
+
+/* The open file keeps its solid connection while a second record is previewed. */
+@media (min-width:1000px) {
+  .network .atlas-spatial-reader .atlas-radial-link:is(.is-active,.is-selected) .atlas-complete-edge {
+    vector-effect:non-scaling-stroke;
+    stroke:#ffb494;
+    stroke-width:1.6px;
+  }
+  .network .atlas-spatial-reader.atlas-has-focus .atlas-radial-link.is-active:not(.is-selected) .atlas-complete-edge {
+    stroke:#c4e8fa;
+    stroke-dasharray:5 3;
+  }
+  .network .atlas-spatial-reader.atlas-has-focus .atlas-complete-node.is-active[aria-pressed="false"] .atlas-node-halo {
+    stroke:#c4e8fa;
+    stroke-width:2.5;
+  }
+  .network .atlas-spatial-reader.atlas-has-focus .atlas-complete-node.is-active[aria-pressed="false"] .atlas-complete-name {
+    fill:#def4ff;
+  }
 }
 
 /* Keep search focus readable without drawing the shared outer control outline. */
