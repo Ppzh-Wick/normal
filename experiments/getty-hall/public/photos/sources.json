@@ -1,0 +1,207 @@
+[
+  {
+    "file": "exterior.jpg",
+    "title": "WaltDisneyConcertHall.jpeg",
+    "creator": "Jon Sullivan",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:WaltDisneyConcertHall.jpeg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/d/d6/WaltDisneyConcertHall.jpeg",
+    "description": "Exterior of Walt Disney Concert Hall",
+    "year": 2004,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1024,
+    "height": 768,
+    "films": []
+  },
+  {
+    "file": "auditorium.jpg",
+    "title": "Disney Concert Hall (10920404614).jpg",
+    "creator": "Daniel Hartwig",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Disney_Concert_Hall_%2810920404614%29.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/8/8d/Disney_Concert_Hall_%2810920404614%29.jpg",
+    "description": "Interior of the concert hall",
+    "year": 2013,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1760,
+    "height": 1170,
+    "films": [
+      {
+        "file": "interior.mp4",
+        "shot": 1,
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      },
+      {
+        "file": "organ.mp4",
+        "shot": 3,
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  },
+  {
+    "file": "organ.jpg",
+    "title": "Glatter-Götz Organ at the Walt Disney Concert Hall - Los Angeles.jpg",
+    "creator": "cultivar413",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Glatter-G%C3%B6tz_Organ_at_the_Walt_Disney_Concert_Hall_-_Los_Angeles.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Glatter-G%C3%B6tz_Organ_at_the_Walt_Disney_Concert_Hall_-_Los_Angeles.jpg",
+    "description": "The concert organ",
+    "year": 2019,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1760,
+    "height": 990,
+    "films": [
+      {
+        "file": "organ.mp4",
+        "shot": 1,
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  },
+  {
+    "file": "stage.jpg",
+    "title": "WD concert hall stage.jpg",
+    "creator": "Ilpo’s Sojourn",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:WD_concert_hall_stage.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/8/89/WD_concert_hall_stage.jpg",
+    "description": "The concert stage and organ",
+    "year": 2007,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1024,
+    "height": 768,
+    "films": [
+      {
+        "file": "interior.mp4",
+        "shot": 2,
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      },
+      {
+        "file": "organ.mp4",
+        "shot": 2,
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  },
+  {
+    "file": "lobby.jpg",
+    "title": "Walt Disney Concert Hall geometry.jpg",
+    "creator": "Codera23",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Walt_Disney_Concert_Hall_geometry.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Walt_Disney_Concert_Hall_geometry.jpg",
+    "description": "Geometry of the lobby",
+    "year": 2017,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1408,
+    "height": 1760,
+    "films": [
+      {
+        "file": "interior.mp4",
+        "shot": 3,
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  },
+  {
+    "file": "construction.jpg",
+    "title": "Disney Concert Hall - Under Const 01 - 2001-05.jpg",
+    "creator": "Cygnusloop99",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Disney_Concert_Hall_-_Under_Const_01_-_2001-05.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Disney_Concert_Hall_-_Under_Const_01_-_2001-05.jpg",
+    "description": "The steel structure under construction, May 2001",
+    "year": 2001,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1024,
+    "height": 768,
+    "films": [
+      {
+        "file": "exterior.mp4",
+        "shot": 1,
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  },
+  {
+    "file": "district.jpg",
+    "title": "Walt Disney Concert Hall and surrounding area.jpg",
+    "creator": "Geographer",
+    "license": "CC BY-SA 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5/",
+    "source": "https://commons.wikimedia.org/wiki/File:Walt_Disney_Concert_Hall_and_surrounding_area.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/1/14/Walt_Disney_Concert_Hall_and_surrounding_area.jpg",
+    "description": "The concert hall from Los Angeles City Hall",
+    "year": 2006,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1760,
+    "height": 1320,
+    "films": []
+  },
+  {
+    "file": "skin.jpg",
+    "title": "Detail of the Walt Disney Center Concert Hall in downtown Los Angeles, California",
+    "creator": "Carol M. Highsmith / Library of Congress, Jon B. Lovelace Collection",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Detail_of_the_Walt_Disney_Center_Concert_Hall_in_downtown_Los_Angeles%2C_California_LCCN2013631494.tif",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Detail_of_the_Walt_Disney_Center_Concert_Hall_in_downtown_Los_Angeles%2C_California_LCCN2013631494.tif/1280px-Detail_of_the_Walt_Disney_Center_Concert_Hall_in_downtown_Los_Angeles%2C_California_LCCN2013631494.tif.jpg",
+    "description": "Architectural detail photographed by Carol M. Highsmith",
+    "year": 2013,
+    "changes": "Wikimedia 1280px JPEG preview from the original TIFF.",
+    "width": 1280,
+    "height": 829,
+    "films": [
+      {
+        "file": "exterior.mp4",
+        "shot": 2,
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  },
+  {
+    "file": "street.jpg",
+    "title": "WaltDisneyConcertHall.jpg",
+    "creator": "Petr Berka",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:WaltDisneyConcertHall.jpg",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/d/d0/WaltDisneyConcertHall.jpg",
+    "description": "Street-level view of the concert hall",
+    "year": 2004,
+    "changes": "Resized and JPEG-compressed for display; some layouts crop the image.",
+    "width": 1760,
+    "height": 1320,
+    "films": [
+      {
+        "file": "exterior.mp4",
+        "shot": 3,
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "changes": "Cropped, slowly reframed and sequenced for the photographic film."
+      }
+    ]
+  }
+]

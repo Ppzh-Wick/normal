@@ -1,0 +1,56 @@
+{
+  "title": "Prologue — Walt Disney Concert Hall, Los Angeles",
+  "file": "prologue.mp4",
+  "license": "CC BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "description": "A silent edit combining two moving aerial views from a credited documentary with two reframed photographs. The juxtaposed viewpoints were recorded separately.",
+  "technical": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "codec": "H.264 High, yuv420p",
+    "keyframeIntervalFrames": 6,
+    "bFrames": 0,
+    "fastStart": true
+  },
+  "sources": [
+    {
+      "title": "Aerial view of Walt Disney Concert Hall in Los Angeles, California",
+      "creator": "Carol M. Highsmith",
+      "date": "2012",
+      "source": "https://www.loc.gov/item/2013633216/",
+      "rights": "No known restrictions on publication (Library of Congress, item rights advisory).",
+      "rightsUrl": "https://www.loc.gov/item/2013633216/",
+      "id": "LC-DIG-highsm-22759",
+      "changes": "Opening still photograph, cropped to 16:9 with a gentle digital push and a dissolve."
+    },
+    {
+      "title": "Carol Williams visits the Walt Disney Concert Hall and its creators",
+      "creator": "BellVideo",
+      "year": 2014,
+      "source": "https://commons.wikimedia.org/wiki/File:Carol_Williams_visits_the_Walt_Disney_Concert_Hall_and_its_creators.webm",
+      "license": "CC BY-SA 3.0 Unported",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "sourceIntervalsSeconds": [
+        [
+          104.26,
+          106.13
+        ],
+        [
+          107.04,
+          112.32
+        ]
+      ],
+      "changes": "Two live aerial excerpts showing the downtown skyline and the roof of the concert hall. The intervening cockpit shot and audio were removed. The original frames are gently slowed from 29.97 to 24 fps, lightly graded and dissolved between the opening and closing photographs."
+    },
+    {
+      "title": "Detail of the Walt Disney Center Concert Hall in downtown Los Angeles, California",
+      "creator": "Carol M. Highsmith / Library of Congress, Jon B. Lovelace Collection",
+      "license": "Public domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "source": "https://commons.wikimedia.org/wiki/File:Detail_of_the_Walt_Disney_Center_Concert_Hall_in_downtown_Los_Angeles%2C_California_LCCN2013631494.tif",
+      "year": 2013,
+      "changes": "Closing still photograph, cropped to 16:9 with a gentle pullback across the steel cladding."
+    }
+  ]
+}
