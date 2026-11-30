@@ -80,7 +80,7 @@ export default function App(){
  return <div className={`strata-app ${nav.guided?'guided':'free'} chapter-${nav.active}`}>
  <a className="skip-link" href="#life" onClick={e=>followChapterLink(e,()=>go(1))}>跳至人物介绍</a>
  <header className="masthead">
-  <a href="#opening" className="masthead-mark" onClick={e=>followChapterLink(e,()=>go(0))}><span className="mark-line"/>山河之间<small>李承三 · 实验2</small></a>
+  <a href="#opening" className="masthead-mark" onClick={e=>followChapterLink(e,()=>go(0))}><span className="mark-line"/>山河之间{nav.active!==0&&<small>李承三 · 实验2</small>}</a>
   <span className="masthead-caption">THE LANDSCAPE, THE LIFE</span>
   <button className="menu-toggle" onClick={()=>{nav.cancelPending();cancelPendingTransition();setMenu(!menu)}} aria-expanded={menu} aria-controls="chapter-menu">{menu?'关闭':'展览目录'}<span>{menu?'−':'+'}</span></button>
  </header>
@@ -90,9 +90,20 @@ export default function App(){
  <section id="opening" className={`chapter opening ${nav.active===0?'is-current':''}`} aria-labelledby="opening-title">
   <MineralAtmosphere active={nav.active===0&&!menu&&!media} desktop={nav.desktop} reduced={nav.reduced}/><TerrainStage active={nav.active===0&&!menu&&!media} reduced={nav.reduced}/>
   <StrataPrelude image={data.media.jialing} onRead={()=>navigateTrail(0)}/>
-  <div className="opening-topline"><span>1899 — 1967</span><span>CHENGSAN ARCHIVE / 实验2</span></div>
-  <div className="hero-title"><Kicker><span className="hero-edition">地质学家 / 地理学家 / 地质教育家</span>以观察读山河，以教学传学问。</Kicker><div id="opening-title">{nav.reduced||!nav.desktop?<h1 className="hero-name">李承三</h1>:<SplitText tag="h1" text="李承三" splitType="chars" delay={90} duration={.85} effect="rise" mask={true} trigger="view" loop={false} hoverEffect="none" textAlign="left" className="hero-name"/>}</div><span className="hero-roman">LI CHENGSAN <i>山河之间</i></span><small className="terrain-disclosure">抽象地形演绎 · 非历史地形复原</small></div>
-  <div className="hero-foot"><div className="hero-intro"><p>从野外的一笔素描，<br/>到课堂里的一个模型。<br/><strong>所见山河，皆成学问。</strong></p><button className="round-link" onClick={()=>go(1)}><span>走近其人</span><i>↓</i></button></div><GlassSurface className="hero-archive-glass" width="auto" height="auto" borderRadius={4} refraction={false} backgroundOpacity={.23} saturation={1.05}><figure className="hero-archive"><button onClick={()=>setMedia(portrait)} aria-label="查看李承三肖像与来源"><img decoding="async" src={portrait.path} width="106" height="176" alt="李承三历史肖像"/></button><figcaption><b>李承三</b><span>号继五 · 河北涉县人</span><small>历史肖像原始出处待补充</small></figcaption></figure></GlassSurface></div>
+  <div className="hero-title">
+   <p className="opening-topline">1899 — 1967</p>
+   <div id="opening-title">{nav.reduced||!nav.desktop?<h1 className="hero-name">李承三</h1>:<SplitText tag="h1" text="李承三" splitType="chars" delay={90} duration={.85} effect="rise" mask={true} trigger="view" loop={false} hoverEffect="none" textAlign="left" className="hero-name"/>}</div>
+   <p className="hero-profession">地质学家、地理学家、地质教育家</p>
+  </div>
+  <div className="hero-foot">
+   <small className="terrain-disclosure">抽象地形演绎 · 非历史地形复原</small>
+   <GlassSurface className="hero-archive-glass" width="auto" height="auto" borderRadius={4} refraction={false} backgroundOpacity={.23} saturation={1.05}>
+    <figure className="hero-archive">
+     <button onClick={()=>setMedia(portrait)} aria-label="查看李承三肖像与来源"><img decoding="async" src={portrait.path} width="106" height="176" alt="李承三历史肖像"/></button>
+     <figcaption><b>李承三</b><span>号继五 · 河北涉县人</span></figcaption>
+    </figure>
+   </GlassSurface>
+  </div>
 
  </section>
  <section id="life" className={`chapter life ${nav.active===1?'is-current':''}`} aria-labelledby="life-title">

@@ -23,14 +23,12 @@ export const ContourBackdrop=memo(function ContourBackdrop({variant='default'}){
 
 export const StrataPrelude=memo(function StrataPrelude({image,onRead}){
  return <div className="strata-prelude">
-  <div className="strata-block" aria-hidden="true"><div className="strata-slice slice-bottom"/><div className="strata-slice slice-middle"/><div className="strata-slice slice-top"><ContourBackdrop variant="plane"/></div><div className="strata-measure"><span>01</span><i/><span>03</span></div></div>
-  <div className="prelude-axis" aria-hidden="true"><span>一条线 / THREE WAYS OF READING</span><i/><b>地形 · 史料 · 学脉</b></div>
+  <div className="strata-block" aria-hidden="true"><div className="strata-slice slice-bottom"/><div className="strata-slice slice-middle"/><div className="strata-slice slice-top"><ContourBackdrop variant="plane"/></div></div>
   <button className="prelude-artifact" onClick={onRead} aria-label="从第24号历史手绘图开始阅读">
    <span className="prelude-artifact-edge" aria-hidden="true"/>
-   <img decoding="async" src={image.path} alt="嘉陵江地形图集第24号图，点击进入原图章节"/>
-   <span className="prelude-artifact-caption"><small>一纸山川 / ORIGINAL DOCUMENT</small><strong>第24号图 <i>↗</i></strong></span>
+   <img decoding="async" src={image.path} alt={image.alt}/>
+   <span className="prelude-artifact-caption">{image.caption}</span>
   </button>
-  <p className="prelude-coordinate" aria-hidden="true">FIELD NOTES<br/><b>1940—1941</b><span>进入一张图，再看见人与人。</span></p>
  </div>;
 });
 

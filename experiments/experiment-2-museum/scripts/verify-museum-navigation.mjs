@@ -17,18 +17,17 @@ try{
   for(const [width,height] of [[1512,777],[1440,720],[1000,650],[1800,850]]){
    await cover.setViewportSize({width,height});
    await cover.goto(origin+'/#opening');
-   await cover.locator('.terrain-disclosure').waitFor();
+   await cover.locator('.hero-profession').waitFor();
    await cover.evaluate(async()=>{
     await document.fonts.ready;
     const map=document.querySelector('.prelude-artifact');
     await Promise.all(map.getAnimations().map(animation=>animation.finished));
    });
    const gaps=await cover.evaluate(()=>{
-    // Decorative copy is visible even when it is hidden from screen readers.
     const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
     return {
-     legend:bounds('.prelude-axis').top-bounds('.terrain-disclosure').bottom,
-     intro:bounds('.hero-intro').top-bounds('.prelude-axis').bottom,
+     title:bounds('.prelude-artifact').left-bounds('.hero-title').right,
+     note:bounds('.terrain-disclosure').top-bounds('.hero-profession').bottom,
      portrait:bounds('.hero-archive-glass').top-bounds('.prelude-artifact').bottom
     };
    });

@@ -120,6 +120,9 @@ test('reduced-motion rendering contains a plain readable title and decorative te
  assert.doesNotMatch(opening,/will-change|filter:blur/);
  assert.match(opening,/<canvas[^>]*aria-hidden="true"/);
  assert.ok(opening.includes('非历史地形复原'));
+ assert.doesNotMatch(opening,/走近其人|THREE WAYS OF READING|FIELD NOTES|CHENGSAN ARCHIVE/);
+ assert.match(opening,/aria-label="从第24号历史手绘图开始阅读"/);
+ assert.match(opening,/aria-label="查看李承三肖像与来源"/);
 });
 
 // The following exercise actual hook event handlers in a deliberately minimal
