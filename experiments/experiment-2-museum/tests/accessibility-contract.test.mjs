@@ -276,6 +276,20 @@ test('closing evidence falls back to graph focus when its original opener has di
  });
 });
 
+test('reopening a relationship before the next frame keeps focus on the new selection',()=>{
+ atlasFocusHarness(({render,state,find})=>{
+  const frames=[];
+  globalThis.requestAnimationFrame=callback=>frames.push(callback);
+  const select=(id,opener)=>find(render(),el=>el.props['data-relation-id']===id).props.onClick({currentTarget:opener,type:'click',detail:1});
+  const first={isConnected:true,getClientRects:()=>[{}],focus:()=>assert.fail('previous opener reclaimed focus')};
+  select('jialing',first);
+  render().props.onKeyDown({key:'Escape',preventDefault(){},stopPropagation(){}});
+  select('sichuan-map',{});
+  frames.forEach(callback=>callback());
+  assert.equal(state[3].id,'sichuan-map');
+ });
+});
+
 test('graph drag batches pointer events and flushes the final view at release',()=>{
  atlasFocusHarness(({render,state,find})=>{
   let queued,reads=0,scheduled=0;
@@ -284,13 +298,13 @@ test('graph drag batches pointer events and flushes the final view at release',(
   globalThis.cancelAnimationFrame=()=>{queued=null};
   try{
    const tree=render(),svg=find(tree,e=>e.type==='svg'&&String(e.props.className).includes('atlas-complete-network'));
-   const target={closest:()=>null},currentTarget={getBoundingClientRect:()=>{reads++;return {width:1300}},setPointerCapture(){}};
+   const target={closest:()=>null},currentTarget={getScreenCTM:()=>{reads++;return {a:0.8}},setPointerCapture(){}};
    svg.props.onPointerDown({button:0,pointerId:1,clientX:100,clientY:100,target,currentTarget});
    for(let i=1;i<=20;i++)svg.props.onPointerMove({pointerId:1,clientX:100+i,clientY:100+i});
    assert.equal(scheduled,1);assert.equal(reads,1);assert.deepEqual(state[5],{x:0,y:0,scale:1});
-   queued();assert.deepEqual(state[5],{x:20,y:20,scale:1});
+   queued();assert.deepEqual(state[5],{x:25,y:25,scale:1});
    svg.props.onPointerMove({pointerId:1,clientX:130,clientY:125});
-   svg.props.onPointerUp();assert.deepEqual(state[5],{x:30,y:25,scale:1});
+   svg.props.onPointerUp();assert.deepEqual(state[5],{x:37.5,y:31.25,scale:1});
    assert.equal(queued,null);
   }finally{globalThis.requestAnimationFrame=oldRAF;if(oldCancel)globalThis.cancelAnimationFrame=oldCancel;else delete globalThis.cancelAnimationFrame;}
  });

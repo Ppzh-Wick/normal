@@ -127,7 +127,7 @@
 .network .atlas-observatory .atlas-overview-canvas {
   background:radial-gradient(ellipse at 50% 44%,#62817c12 0%,#78999105 35%,transparent 70%);
 }
-.network .atlas-observatory .atlas-complete-network {padding-bottom:38px;overflow:visible}
+.network .atlas-observatory .atlas-complete-network {padding:0;overflow:visible}
 .network .atlas-observatory .atlas-survey-plate {opacity:1}
 .network .atlas-observatory .atlas-scene-glyph {
   font:355px/1 var(--serif,serif);
@@ -322,7 +322,7 @@
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-map-top{display:flex;flex-wrap:wrap;gap:12px;padding-top:16px}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-observatory-label i{display:none}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-overview-tools{gap:18px}
-  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-complete-network{padding-bottom:65px;overflow:hidden}
+  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-complete-network{overflow:hidden}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-survey-plate{opacity:.28}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-survey-caption{display:none}
   .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-complete-controls{flex-wrap:wrap;gap:8px;bottom:5px}
@@ -364,7 +364,6 @@
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-subtitle{margin-bottom:5px;line-height:1.7}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection .atlas-date{margin-bottom:12px;font-size:11px}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader .has-selection h4{margin-top:14px;margin-bottom:7px}
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-complete-network{padding-bottom:68px}
 }
 
 @media(min-width:1000px){
@@ -374,8 +373,6 @@
 /* Keyboard travel is immediate: never animate focus through clipped content. */
 .atlas-spatial-reader svg:has(.atlas-node:focus-visible) .atlas-camera{transition:none!important}
 @media(min-width:1000px){
- /* The camera and toolbar occupy separate rectangles; no letters beneath controls. */
- .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-complete-network{padding:0;bottom:90px;height:calc(100% - 90px);overflow:hidden}
  .network .atlas-atlas.atlas-observatory.atlas-spatial-reader.atlas-has-focus .atlas-complete-controls{bottom:0;min-height:70px;padding-top:10px;border-top:1px solid #aebbad25;background:#0c171d;align-content:center}
 }
 

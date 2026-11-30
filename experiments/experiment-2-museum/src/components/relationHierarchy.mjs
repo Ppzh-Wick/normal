@@ -17,7 +17,7 @@ export function nodeFocusScale(selectedId,node,index,compact=false,nodes,overvie
 // Each display tier has one shared ellipse: people inside, non-people outside.
 export const RINGS=Object.freeze({
  full:{people:{rx:330,ry:180},other:{rx:530,ry:280}},
- compact:{people:{rx:250,ry:190},other:{rx:420,ry:300}}
+ compact:{people:{rx:350,ry:265},other:{rx:505,ry:385}}
 });
 export const ORBIT_TILT=-8;
 export function orbitCoordinates(x,y,inverse=false){
@@ -47,7 +47,7 @@ export function overviewNameLines(node){
 export function overviewNameLayout(node,index,compact,selected,nodes){
  const[x,y]=radialSlot(index,compact,nodes),lines=overviewNameLines(node),ring=ringFor(node,compact);
  const halo=nodeGeometry(node).halo*nodeDepthScale(node,index,compact,nodes)*nodeFocusScale(selected?node.id:null,node,index,compact,nodes),size=nodeTier(node)===2?20:17;
- const lineHeight=Math.ceil(size*1.4), extraHeight=(lines.length-1)*lineHeight;
+ const lineHeight=Math.ceil(size*(compact?1.7:1.4)), extraHeight=(lines.length-1)*lineHeight;
  if(Math.abs(x-620)>ring.rx*.8){const right=x>620;return{x:x+(right?1:-1)*(halo+12),y:y+size*.35-extraHeight/2,anchor:right?'start':'end',lines,size,lineHeight};}
  if(y<205)return{x,y:y-halo-12-extraHeight,anchor:'middle',lines,size,lineHeight};
  return{x,y:y+halo+18,anchor:'middle',lines,size,lineHeight};

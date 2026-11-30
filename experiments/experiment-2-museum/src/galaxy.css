@@ -46,6 +46,11 @@
 .network .atlas-hierarchy-key .tier-one{width:17px;height:17px;border-color:#e7d6b2;background:#d8cbb22b}
 .network .atlas-hierarchy-key .tier-two{width:12px;height:12px}
 .network .atlas-hierarchy-key .tier-three{width:7px;height:7px}
+@media (min-width:1000px){
+  .chapter.network{min-height:700px;padding-block:72px 16px}
+  .network .atlas-legend-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:6px;flex:none}
+  .network .atlas-legend-toolbar .atlas-hierarchy-key{padding:0}
+}
 .network .atlas-observatory .atlas-core-name{font-size:36px}
 .network .atlas-observatory [data-node-tier="2"] .atlas-complete-name{font-size:20px}
 .network .atlas-observatory [data-node-tier="3"] .atlas-complete-name{font-size:17px}
