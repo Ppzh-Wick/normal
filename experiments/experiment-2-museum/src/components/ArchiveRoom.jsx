@@ -1,5 +1,7 @@
-import React, { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import './ArchiveRoom.css';
+import './archivePages.css';
+import {layoutArchivePages} from './archivePages.js';
 import {readExhibitionHash, subscribeToExhibitionLocation, writeExhibitionHash} from '../exhibitionLocation.js';
 import ArchiveGallery from './ArchiveGallery';
 
@@ -48,8 +50,13 @@ function References({ item, sources }) {
   })}</div>;
 }
 
-export default function ArchiveRoom({ data, onOpenImage, onOpenRelation }) {
+export default function ArchiveRoom({ data, onOpenImage, onOpenRelation, paged = false }) {
   const hash = useSyncExternalStore(subscribeToExhibitionLocation, readExhibitionHash, readExhibitionHash);
+  const roomRef = useRef(null);
+  const markersRef = useRef(null);
+  useLayoutEffect(() => {
+    if (paged) return layoutArchivePages(roomRef.current, markersRef.current);
+  }, [paged, hash]);
   const params = archiveParams(hash);
   const {tab, era, placeIndex, query, type, sort} = readArchiveState(data, params);
   const updateArchive = (changes, mode = 'replace') => {
@@ -101,7 +108,8 @@ export default function ArchiveRoom({ data, onOpenImage, onOpenRelation }) {
   const works = useMemo(() => data.works.filter(work => (type === 'all' || work.category === type) && [work.title, work.year, work.note, work.category].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => sort === 'oldest' ? parseInt(a.year) - parseInt(b.year) : parseInt(b.year) - parseInt(a.year)), [data.works, type, query, sort]);
   const place = data.places[placeIndex];
   const references = item => <References item={item} sources={sources} />;
-  return <section className="archive-room" aria-labelledby={`${id}-title`}>
+  return <section className="archive-room" ref={roomRef} aria-labelledby={`${id}-title`}>
+    {paged && <div className="archive-page-markers" ref={markersRef} aria-hidden="true"/>}
     <header className="archive-room-heading">
       <div><p className="archive-room-kicker">THE READING ROOM / 文献阅览</p><h2 id={`${id}-title`}>循着文字，走近一生。</h2></div>
       <p>把一段生平，放回它的时间、地点与文献中。<br />从这里继续阅读，或回到关系图谱。</p>

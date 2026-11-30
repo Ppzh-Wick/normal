@@ -2,7 +2,7 @@ import {flushSync} from 'react-dom';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {runTransition} from './transitionCoordinator.js';
 import {writeExhibitionHash} from './exhibitionLocation.js';
-import {installPagedReading} from './pagedReading.js';
+import {captureReadingPosition, installPagedReading, restoreReadingPosition} from './pagedReading.js';
 
 const READING_MODE_KEY = 'experiment-2-museum.reading-mode';
 
@@ -61,10 +61,12 @@ export default function useExhibition(ids) {
   const setPaged = useCallback(next => {
     if (next === paged) return;
     cancelPending();
-    setPagedState(next);
+    const position = captureReadingPosition(ids);
+    flushSync(() => setPagedState(next));
+    restoreReadingPosition(ids, position, next);
     try { window.localStorage.setItem(READING_MODE_KEY, next ? 'paged' : 'continuous'); }
     catch { /* The selection still applies when the browser blocks storage. */ }
-  }, [paged, cancelPending]);
+  }, [paged, cancelPending, ids]);
 
   const setGuided = useCallback(value => {
     const next = typeof value === 'function' ? value(preferences.current.guided) : value;

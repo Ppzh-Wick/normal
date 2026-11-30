@@ -2,11 +2,26 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {installPagedReading, pageStops} from '../src/pagedReading.js';
 
-test('chapter tops remain stops and tall chapters have evenly spaced overlapping views', () => {
+test('unmarked overflow keeps overlapping views and the last page reachable', () => {
   assert.deepEqual(pageStops([0, 900, 2962, 3862], 4762, 900, 56),
     [0, 900, 1587, 2275, 2962, 3862]);
   assert.deepEqual(pageStops([0, 900], 2640, 900, 56), [0, 900, 1320, 1740]);
   assert.deepEqual(pageStops([0, 400], 800, 900, 56), [0]);
+});
+
+test('physical sheets remain the only stops when they fit and an oversized sheet repeats a whole crossing block', () => {
+  // A closing border can move a measured edge by a fractional pixel.
+  const sheets = [0, 900, 900, 1800.3, 2700, 3600];
+  assert.deepEqual(pageStops(sheets, 4500, 900, 56),
+    [0, 900, 1800, 2700, 3600]);
+  const portrait = {top: 620, bottom: 1010};
+  const article = {top: 1250, bottom: 1540};
+  const stops = pageStops([0, 2000], 2900, 900, 56, () => [portrait, article]);
+  for (const block of [portrait, article]) {
+    assert.ok(stops.some(y => block.top >= y + 56 && block.bottom <= y + 900),
+      'both edges of the block must be visible together');
+  }
+  assert.equal(stops.at(-1), 2000);
 });
 
 function reader(t, reduced = false) {

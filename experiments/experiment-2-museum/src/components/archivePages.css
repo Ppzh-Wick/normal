@@ -1,0 +1,60 @@
+@media (min-width:1000px) {
+  .strata-app[data-reading-mode="paged"] #archive.archive-is-open {
+    min-height: var(--archive-paged-height, 100vh);
+    padding-bottom: 0;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-is-open .archive-room {
+    position: relative;
+  }
+  .strata-app[data-reading-mode="paged"] #archive [data-archive-overflow] {
+    max-height: var(--archive-page-capacity);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .archive-page-markers {position:absolute; inset:0; pointer-events:none}
+  .archive-page-markers > span {position:absolute; width:1px; height:0}
+  .strata-app[data-reading-mode="paged"] .archive-room .archive-room-panel {
+    padding:20px 0 16px;
+    min-height:0;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-room :is(.archive-room-biography,.archive-room-timeline) {display:block}
+  .strata-app[data-reading-mode="paged"] .archive-room-biography > aside {margin-bottom:24px}
+  .strata-app[data-reading-mode="paged"] .archive-room-biography aside dl {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,2fr); gap:14px; margin:12px 0 0;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-room-biography aside dl > div {padding:8px 0 0}
+  .strata-app[data-reading-mode="paged"] .archive-room-biography aside h3 {display:inline; margin:0 14px}
+  .strata-app[data-reading-mode="paged"] .archive-room-biography .archive-room-dates {display:inline}
+  .strata-app[data-reading-mode="paged"] .archive-room-biography .archive-room-chapter {padding-bottom:16px; margin-bottom:14px}
+  .strata-app[data-reading-mode="paged"] .archive-room-biography .archive-room-chapter p {max-width:none}
+  .strata-app[data-reading-mode="paged"] .archive-room .archive-room-eras {flex-direction:row; flex-wrap:wrap; margin-bottom:12px}
+  .strata-app[data-reading-mode="paged"] .archive-room-eras button {padding:5px 12px}
+  .strata-app[data-reading-mode="paged"] .archive-room .archive-room-place-index {
+    align-self:start;
+    display:grid;
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    column-gap:12px;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-room-place-index button {
+    grid-template-columns:auto 1fr;
+    gap:1px 7px;
+    align-content:start;
+    padding:6px 3px;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-room-place-index strong {
+    grid-column:1/-1;
+    font-size:14px;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-room-place-index button > span:last-child {display:none}
+  .strata-app[data-reading-mode="paged"] .archive-room-place-feature time {margin:10px 0}
+  .strata-app[data-reading-mode="paged"] .archive-room-place-feature h3 {margin-bottom:12px}
+  .strata-app[data-reading-mode="paged"] .archive-room-place-feature .archive-room-place-controls {margin:14px 0}
+  .strata-app[data-reading-mode="paged"] .archive-gallery .archive-gallery-image-open {height:clamp(130px,28vh,320px)}
+  .strata-app[data-reading-mode="paged"] .archive-gallery .archive-gallery-leaf {height:clamp(100px,24vh,280px)}
+  .strata-app[data-reading-mode="paged"] .archive-gallery .archive-gallery-index-list {max-height:clamp(160px,32vh,360px)}
+  .strata-app[data-reading-mode="paged"] .archive-gallery .archive-gallery-object figcaption {padding:10px 0; min-height:0}
+  .strata-app[data-reading-mode="paged"] #archive.archive-is-open :is(.archive-room-chapter, .archive-room-events > article, .archive-room-place-feature) {
+    animation:none;
+  }
+  .strata-app[data-reading-mode="paged"] .archive-room-source-notes:has(details[open]) {display:block}
+}

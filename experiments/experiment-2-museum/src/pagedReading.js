@@ -1,22 +1,135 @@
 const GESTURE_GAP_MS = 150;
 const POSITION_EPSILON = 1;
 
-export function pageStops(chapterTops, documentHeight, viewportHeight, headerHeight) {
-  const bottom = Math.max(0, documentHeight - viewportHeight);
+const PAGE_MARGIN = 16;
+const READING_BLOCKS = 'h1,h2,h3,h4,p,figure,figcaption,article,li,summary,dt,dd,.life-thesis,.moment-panel';
+
+function sheetTop(node) {
+  // Scroll-driven decorative transforms must never move the next page stop.
+  if (typeof node.offsetTop !== 'number') return Math.round(node.getBoundingClientRect().top + window.scrollY);
+  let top = node.offsetTop;
+  for (let parent = node.offsetParent; parent; parent = parent.offsetParent) {
+    top += parent.offsetTop + parent.clientTop;
+  }
+  return Math.round(top);
+}
+
+function measureSheets(ids) {
+  const anchors = [];
+  for (const id of ids) {
+    const chapter = document.getElementById(id);
+    if (!chapter) continue;
+    const add = node => anchors.push({node, chapter, top: sheetTop(node)});
+    add(chapter);
+    for (const sheet of chapter.querySelectorAll?.('[data-reading-sheet]') || []) {
+      if (sheet.getClientRects().length) add(sheet);
+    }
+  }
+  return anchors.sort((a, b) => a.top - b.top);
+}
+
+// Authored sheets already include the masthead clearance. On an unusually
+// short viewport or with enlarged text, give a block that straddles the bottom
+// its own readable landing. An oversized block uses its paragraphs or lines.
+export function pageStops(tops, documentHeight, viewportHeight, headerHeight, measureBlocks) {
+  const bottom = Math.max(0, Math.round(documentHeight - viewportHeight));
   const stops = [0];
-  const stride = Math.max(1, viewportHeight / 2, viewportHeight - headerHeight - 24);
-  for (const top of [...chapterTops, documentHeight]) {
+  const stride = Math.max(1, viewportHeight - headerHeight - 2 * PAGE_MARGIN);
+  for (const top of [...tops, documentHeight]) {
     const end = Math.min(bottom, Math.round(top));
-    const start = stops[stops.length - 1];
-    const distance = end - start;
-    if (distance <= 0) continue;
-    // Short chapters occupy one page. Spread a longer chapter across equal
-    // steps so its last swipe advances a useful distance too.
-    const landsAtChapterStart = top <= bottom;
-    const pages = landsAtChapterStart && distance <= viewportHeight ? 1 : Math.ceil(distance / stride);
-    for (let i = 1; i <= pages; i++) stops.push(start + Math.round(distance * i / pages));
+    let start = stops.at(-1);
+    if (end <= start) continue;
+    const maxStep = top <= bottom ? viewportHeight + POSITION_EPSILON : stride;
+    if (end - start > maxStep) {
+      const blocks = measureBlocks?.(start, end) || [];
+      while (end - start > maxStep) {
+        const edge = start + viewportHeight - PAGE_MARGIN;
+        const crossing = blocks.filter(block => block.top < edge && block.bottom > edge &&
+          block.bottom - block.top <= stride && block.top - headerHeight - PAGE_MARGIN > start + POSITION_EPSILON);
+        const next = crossing.length
+          ? Math.floor(Math.min(...crossing.map(block => block.top)) - headerHeight - PAGE_MARGIN)
+          : start + Math.round((end - start) / Math.ceil((end - start) / stride));
+        stops.push(next);
+        start = next;
+      }
+    }
+    stops.push(end);
   }
   return stops;
+}
+
+function readStops(ids) {
+  const anchors = measureSheets(ids);
+  const chapterNodes = [...new Set(anchors.map(anchor => anchor.chapter))];
+  const header = document.querySelector('.masthead')?.offsetHeight || 0;
+  const blocks = (start, end) => {
+    const boxes = [];
+    const y = window.scrollY;
+    for (const chapter of chapterNodes) {
+      const section = chapter.getBoundingClientRect();
+      if (section.top + y >= end || section.bottom + y <= start) continue;
+      for (const node of chapter.querySelectorAll?.(READING_BLOCKS) || []) {
+        const rect = node.getBoundingClientRect();
+        if (!rect.height || rect.top + y >= end || rect.bottom + y <= start) continue;
+        boxes.push({top:rect.top + y, bottom:rect.bottom + y});
+        if (rect.height > innerHeight - header - 2 * PAGE_MARGIN && node.matches('p,li,dd,figcaption')) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const line of range.getClientRects()) {
+            if (line.height && line.height < innerHeight / 2) boxes.push({top:line.top + y, bottom:line.bottom + y});
+          }
+        }
+      }
+    }
+    return boxes;
+  };
+  return pageStops(anchors.map(anchor => anchor.top), document.documentElement.scrollHeight, innerHeight, header, blocks);
+}
+
+// Keep the passage that was being read when switching between a continuous
+// layout and physical sheets, which can have different chapter heights.
+export function captureReadingPosition(ids) {
+  const header = document.querySelector('.masthead')?.offsetHeight || 0;
+  const chapters = ids.map(id => document.getElementById(id)).filter(Boolean);
+  const chapter = chapters.filter(node => node.getBoundingClientRect().top <= header + PAGE_MARGIN).at(-1) || chapters[0];
+  if (!chapter) return null;
+  const top = chapter.getBoundingClientRect().top;
+  let node = chapter;
+  if (top < -header - PAGE_MARGIN) {
+    const readingLine = Math.max(header + PAGE_MARGIN, innerHeight * .27);
+    let closest = Infinity;
+    for (const candidate of chapter.querySelectorAll?.(READING_BLOCKS) || []) {
+      const rect = candidate.getBoundingClientRect();
+      if (!rect.width || rect.bottom < header || rect.top >= innerHeight) continue;
+      const score = Math.abs(rect.top - readingLine);
+      if (score < closest) { closest = score; node = candidate; }
+    }
+  }
+  return {chapter, node, top: node.getBoundingClientRect().top};
+}
+
+export function restoreReadingPosition(ids, position, paged) {
+  if (!position) return;
+  const {chapter, node, top} = position;
+  const ref = node.isConnected && node.getClientRects?.().length ? node : chapter;
+  if (paged) {
+    showReadingTarget(ids, ref);
+    return;
+  }
+  const target = Math.max(0, window.scrollY + ref.getBoundingClientRect().top - top);
+  if (Math.abs(target - window.scrollY) > POSITION_EPSILON) window.scrollTo({top: target, behavior: 'instant'});
+}
+
+export function showReadingTarget(ids, node) {
+  const stops = readStops(ids);
+  const rect = node.getBoundingClientRect();
+  const isChapter = ids.includes(node.id);
+  const point = rect.top + window.scrollY + (isChapter ? 0 : Math.min(rect.height / 2, innerHeight / 3));
+  const target = stops.filter(stop => stop <= point + POSITION_EPSILON).at(-1) ?? 0;
+  // A slight nudge within the chapter's top padding keeps the same view.
+  if (Math.abs(target - window.scrollY) > (isChapter ? PAGE_MARGIN : POSITION_EPSILON)) {
+    window.scrollTo({top: target, behavior: 'instant'});
+  }
 }
 
 function canScrollInside(target, direction) {
@@ -32,6 +145,8 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
   let gesture = null;
   let destination = null;
   let frame = 0;
+  let resizeFrame = 0;
+  let lastPage = null;
   let lastWritten = window.scrollY;
 
   function stopAnimation() {
@@ -43,6 +158,24 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
   function cancelTurn() {
     gesture = null;
     stopAnimation();
+    if (resizeFrame) cancelAnimationFrame(resizeFrame);
+    resizeFrame = 0;
+  }
+
+  function rememberPage() {
+    if (destination === null && !resizeFrame && !document.documentElement.dataset?.transitionKind) {
+      lastPage = captureReadingPosition(ids);
+    }
+  }
+
+  function resize() {
+    cancelTurn();
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      if (document.querySelector('dialog:modal')) return;
+      restoreReadingPosition(ids, lastPage || captureReadingPosition(ids), true);
+      rememberPage();
+    });
   }
 
   function observeScroll() {
@@ -53,10 +186,7 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
   function turn(direction) {
     cancelNavigation();
     const y = window.scrollY;
-    const tops = ids.map(id => document.getElementById(id))
-      .filter(Boolean).map(el => el.getBoundingClientRect().top + y);
-    const header = document.querySelector('.masthead')?.offsetHeight || 0;
-    const stops = pageStops(tops, document.documentElement.scrollHeight, innerHeight, header);
+    const stops = readStops(ids);
     const from = stops.includes(destination) ? destination : y;
     if (direction < 0) stops.reverse();
     const next = stops.find(stop => direction * (stop - from) > POSITION_EPSILON);
@@ -64,6 +194,7 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
     stopAnimation();
     if (reduced || Math.abs(next - y) <= POSITION_EPSILON) {
       window.scrollTo({top: next, behavior: 'instant'});
+      rememberPage();
       return;
     }
 
@@ -80,7 +211,7 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
       lastWritten = Math.round(y + (next - y) * eased);
       window.scrollTo({top:lastWritten, behavior:'instant'});
       if (t < 1) frame = requestAnimationFrame(tick);
-      else stopAnimation();
+      else { stopAnimation(); rememberPage(); }
     };
     frame = requestAnimationFrame(tick);
   }
@@ -129,13 +260,17 @@ export function installPagedReading({ids, cancelNavigation, reduced}) {
 
   // Explicit navigation and manual scrolling take precedence over a page
   // still moving. The caller can also cancel before changing the route.
-  const resetEvents = ['pointerdown', 'keydown', 'resize', 'popstate', 'hashchange'];
+  const resetEvents = ['pointerdown', 'keydown', 'popstate', 'hashchange'];
   for (const type of resetEvents) window.addEventListener(type, cancelTurn, true);
+  window.addEventListener('resize', resize);
+  window.addEventListener('scrollend', rememberPage);
   window.addEventListener('scroll', observeScroll, {passive: true});
   window.addEventListener('wheel', onWheel, {passive: false});
   return {cancelTurn, destroy() {
     cancelTurn();
     for (const type of resetEvents) window.removeEventListener(type, cancelTurn, true);
+    window.removeEventListener('resize', resize);
+    window.removeEventListener('scrollend', rememberPage);
     window.removeEventListener('scroll', observeScroll);
     window.removeEventListener('wheel', onWheel);
   }};
