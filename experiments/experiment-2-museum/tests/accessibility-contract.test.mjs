@@ -407,6 +407,38 @@ test('hover and keyboard focus do not change the selected pair',()=>{
  });
 });
 
+test('all public atlas records describe the relationship shown on focus or hover',()=>{
+ const published=JSON.parse(readFileSync(resolve(root,'src/data.public.json'),'utf8')).graph.nodes;
+ assert.equal(published.length,24);
+ for(const record of published){
+  const source=archiveData.graph.nodes.find(n=>n.id===record.id);
+  assert.equal(record.relationSummary,source.relationSummary);
+  assert.equal(record.relation,source.relation);
+  assert.ok(record.relationSummary.includes('李承三'),record.id);
+ }
+ assert.match(published.find(n=>n.id==='stille').relationSummary,/施蒂勒是李承三.*老师/);
+ assert.match(published.find(n=>n.id==='xu-kaili').relationSummary,/李承三推荐徐开礼.*主编/);
+});
+
+test('a hovered link previews its own record without switching the open folio',()=>{
+ atlasFocusHarness(({render,state,find})=>{
+  state[9]=true;
+  const node=id=>find(render(),el=>el.props['data-relation-id']===id);
+  const edge=id=>find(render(),el=>el.props['data-edge-id']===id);
+  const preview=()=>find(render(),el=>el.props.svgRef&&el.props.node);
+  node('stille').props.onClick({currentTarget:{},type:'click',detail:1});
+  edge('arnold-heim').props.onMouseEnter();
+  assert.equal(preview().props.node.id,'arnold-heim');
+  assert.equal(state[3].id,'stille');
+  edge('arnold-heim').props.onMouseLeave();
+  assert.equal(preview().props.node.id,'stille');
+  node('xu-kaili').props.onFocus();
+  assert.equal(preview().props.node.relationSummary,node('xu-kaili').props['aria-description']);
+  node('xu-kaili').props.onBlur();
+  assert.equal(preview().props.node.id,'stille');
+ });
+});
+
 test('mobile evidence wraps Tab focus while desktop folio remains nonmodal',()=>{
  atlasFocusHarness(({render,state,find})=>{
   let tree=render();find(tree,e=>e.props['data-relation-id']==='stille').props.onClick({currentTarget:{isConnected:false},type:'click',detail:1});tree=render();

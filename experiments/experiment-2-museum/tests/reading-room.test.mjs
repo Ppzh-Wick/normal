@@ -48,6 +48,7 @@ test('nonmodal relation folio does not block other chapter navigation',()=>{
 });
 test('keyboard focus reveals compact graph nodes rather than leaving offscreen stops',()=>{
  const source=readFileSync(resolve(root,'src/components/RelationshipAtlas.jsx'),'utf8');
- const reveal="onFocus={()=>{setHovered(n.id);if(compact){focusRelation(n);onNavigateWithin?.();}}}";
+ const reveal='onFocus={()=>previewFromKeyboard(n)}';
+ assert.ok(source.includes('if(compact){focusRelation(node);onNavigateWithin?.();}'));
  assert.equal(source.split(reveal).length-1,2,'both total and category graphs reveal focused nodes');
 });

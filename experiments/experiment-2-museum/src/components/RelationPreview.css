@@ -1,0 +1,46 @@
+.atlas-legend-slot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  z-index: 3;
+}
+
+.atlas-relation-preview {
+  position: absolute;
+  inset: 50% auto auto 0;
+  transform: translateY(-50%);
+  width: max-content;
+  max-width: 100%;
+  color: #f7e8d4;
+  font: 500 14px/1.4 var(--sans, sans-serif);
+  pointer-events: none;
+}
+
+.atlas-legend-slot:has(> [data-placement="legend"]) .atlas-hierarchy-key {
+  visibility: hidden;
+}
+
+.atlas-relation-preview[data-placement="node"] {
+  inset: var(--preview-y, 0) auto auto var(--preview-x, 0);
+  transform: none;
+  max-width: 16em;
+  padding: 7px 11px;
+  border: 1px solid #adbad34d;
+  border-radius: 4px;
+  background: #111f35;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.atlas-relation-preview[data-placement="header"] {
+  position: fixed;
+  inset: var(--header-y) auto auto var(--header-start);
+  width: var(--header-width);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  text-wrap: balance;
+}

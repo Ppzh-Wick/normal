@@ -64,7 +64,7 @@
 
 @media(min-width:1000px){.atlas-atlas.atlas-all-view .atlas-overview-canvas{overflow:hidden}.atlas-complete-network{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none}}
 
-.atlas-radial-relation{font:14px var(--serif,serif);fill:#c6b494;paint-order:stroke;stroke:#191a1b;stroke-width:5px;stroke-linejoin:round}.atlas-radial-link.is-active path{stroke:#f0d39b;stroke-width:2}.atlas-radial-link.is-active text{fill:#ffe4b4}.atlas-radial-link.is-muted{opacity:.3}.atlas-complete-name{font-size:17px}.atlas-complete-node image{filter:grayscale(1) sepia(.15)}
+.atlas-radial-relation{font:14px var(--serif,serif);fill:#c6b494;paint-order:stroke;stroke:#191a1b;stroke-width:5px;stroke-linejoin:round}.atlas-radial-link.is-active .atlas-complete-edge{stroke:#f0d39b;stroke-width:2}.atlas-radial-link.is-active text{fill:#ffe4b4}.atlas-radial-link.is-muted{opacity:.3}.atlas-complete-name{font-size:17px}.atlas-complete-node image{filter:grayscale(1) sepia(.15)}
 
 /* Archival observatory: the field is the exhibit, the evidence is a paper leaf.
    The frame and graduated rim are decorative registration marks, never data. */
@@ -151,7 +151,7 @@
 .network .atlas-observatory .atlas-orbit {stroke:#b9ba9e30;stroke-width:.7;stroke-dasharray:1 7}
 .network .atlas-observatory .atlas-complete-edge {stroke:#c3c2a666;stroke-width:.85}
 .network .atlas-observatory .atlas-radial-link {transition:opacity .28s}
-.network .atlas-observatory .atlas-radial-link.is-active path {stroke:#f6d09a;stroke-width:1.7}
+.network .atlas-observatory .atlas-radial-link.is-active .atlas-complete-edge {stroke:#f6d09a;stroke-width:1.7}
 .network .atlas-observatory .atlas-radial-link.is-muted {opacity:.19}
 .network .atlas-observatory .atlas-core-aura {fill:#c1b59209;stroke:#c8b89033;stroke-width:.6}
 .network .atlas-observatory .atlas-core-ring {stroke:#e4c596b3;stroke-width:1}
@@ -403,3 +403,12 @@
 .network .atlas-atlas .atlas-search:focus-within { border-bottom-color: #b1bfd4; }
 .network .atlas-atlas .atlas-overview-tools { grid-column: -2 / -1; margin-inline-start: auto; justify-self: end; }
 .network .atlas-atlas .atlas-complete-controls { justify-content: flex-end; }
+.atlas-radial-link .atlas-edge-hit {
+  fill:none;
+  opacity:0;
+  stroke:transparent;
+  stroke-width:10px;
+  vector-effect:non-scaling-stroke;
+  pointer-events:stroke;
+}
+.atlas-radial-link .atlas-radial-relation { pointer-events:none; }
