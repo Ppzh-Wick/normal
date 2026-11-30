@@ -12,6 +12,31 @@ try{
  await mkdir(output,{recursive:true});
  if(!process.env.REVIEW_ORIGIN){server=spawn('npm',['run','preview','--','--port','4173','--strictPort'],{stdio:'ignore',detached:process.platform!=='win32'});for(let i=0;i<80;i++){try{if((await fetch(origin)).ok)break}catch{}await delay(100)}}
  browser=await chromium.launch({headless:true});
+ const cover=await browser.newPage();
+ try {
+  for(const [width,height] of [[1512,777],[1440,720],[1000,650],[1800,850]]){
+   await cover.setViewportSize({width,height});
+   await cover.goto(origin+'/#opening');
+   await cover.locator('.terrain-disclosure').waitFor();
+   await cover.evaluate(async()=>{
+    await document.fonts.ready;
+    const map=document.querySelector('.prelude-artifact');
+    await Promise.all(map.getAnimations().map(animation=>animation.finished));
+   });
+   const gaps=await cover.evaluate(()=>{
+    // Decorative copy is visible even when it is hidden from screen readers.
+    const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
+    return {
+     legend:bounds('.prelude-axis').top-bounds('.terrain-disclosure').bottom,
+     intro:bounds('.hero-intro').top-bounds('.prelude-axis').bottom,
+     portrait:bounds('.hero-archive-glass').top-bounds('.prelude-artifact').bottom
+    };
+   });
+   for(const [part,gap] of Object.entries(gaps)){
+    check(`${width}x${height} opening ${part} has clear space (${gap.toFixed(1)}px)`,gap>=8);
+   }
+  }
+ } finally {await cover.close();}
  for(const [width,height,motion] of [[1440,1000,'no-preference'],[1000,760,'reduce'],[1440,600,'reduce'],[390,844,'reduce']]){
   const page=await browser.newPage({viewport:{width,height},reducedMotion:motion,isMobile:width===390,hasTouch:width===390});page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+'/#network');await page.locator('.atlas-complete-node').first().waitFor();await page.evaluate(()=>document.fonts.ready);await delay(800);
