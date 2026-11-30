@@ -36,6 +36,10 @@
 @media(prefers-reduced-motion:reduce){.evidence-trail,.evidence-trail *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{.evidence-trail{display:none!important}}
 @media(min-width:1000px){
-.evidence-trail{width:420px;min-height:72px;display:flex;align-items:center;gap:18px;padding:9px 14px 9px 16px;bottom:18px}
+/* Dock the open guide in the masthead so its controls never cover the
+   document caption or the prose being read. The menu uses a modal dialog. */
+.evidence-trail{inset:0 auto auto 50%;transform:translateX(-50%);z-index:81;width:420px;height:55px;min-height:0;display:flex;align-items:center;gap:18px;padding:0 14px 0 16px}
+.evidence-trail::after{display:none}
+.evidence-trail .evidence-trail-close{align-self:center;margin:0}
 .evidence-trail-top{width:210px;flex:0 0 210px}.evidence-trail-body{padding:0;flex:1}.evidence-trail-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.evidence-trail .evidence-trail-next{margin:0;padding:0 0 0 14px;border-top:0;border-left:1px solid #c4a57540;min-height:44px;font-size:12px}.evidence-trail-next svg{flex-shrink:0}.evidence-trail-label{font-size:11px}
 }

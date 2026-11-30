@@ -1,11 +1,9 @@
 /* Experiment 2: a quiet memorial sky. Stars are decorative; the graph is evidence. */
 .network{background:#050c1c;isolation:isolate}
 .galaxy-atmosphere{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;background:#050c1c;contain:paint}
-.galaxy-nebula,.galaxy-static,.memorial-galaxy,.galaxy-reading-shade{position:absolute;inset:0;pointer-events:none}
+.galaxy-nebula,.galaxy-static,.galaxy-reading-shade{position:absolute;inset:0;pointer-events:none}
 .galaxy-nebula{background:radial-gradient(ellipse 68% 20% at 74% 27%,#57779b2b,transparent 78%),radial-gradient(ellipse 72% 29% at 34% 65%,#63588721,transparent 78%),radial-gradient(ellipse 50% 31% at 71% 68%,#274c7133,transparent 75%),linear-gradient(156deg,#050c1c 5%,#0c1831 44%,#0a1125 70%,#050c1c)}
 .galaxy-static{background:url('/images/materials/memorial-galaxy.webp') center center/cover no-repeat;mix-blend-mode:screen;opacity:.9}
-.memorial-galaxy{mix-blend-mode:screen;opacity:.9}
-.galaxy-atmosphere[data-engine=webgl] .galaxy-static{visibility:hidden}
 .galaxy-reading-shade{background:linear-gradient(180deg,#050c1c8c,transparent 30%,transparent 70%,#050c1c91),radial-gradient(ellipse 23% 26% at 50% 52%,#050c1c61,transparent 90%)}
 .network .contour-network{display:none}
 .network>.network-heading,.network>.atlas-atlas{position:relative;z-index:1}

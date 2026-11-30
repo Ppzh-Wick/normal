@@ -1,79 +1,65 @@
-/* The section stays in normal flow and supplies the scroll position for its
-   foreground and trailing details. A directory jump has its own animation. */
-@media (min-width:1000px) and (prefers-reduced-motion:no-preference) {
- @supports (view-timeline-name: --chapter-passage) and (animation-timeline: --chapter-passage) and (animation-range: entry 0% entry 78%) {
-  main > .chapter {
-   view-timeline: --chapter-passage block;
-   --chapter-passage-distance: clamp(48px, 8vh, 88px);
-  }
-  html:not([data-transition-kind]) .chapter > :is(.folio-label, .life-top, .field-header, .network-heading, .chapter-heading, .archive-heading) {
-   animation: chapter-scroll-arrive linear backwards;
-   animation-timeline: --chapter-passage;
-   animation-range: entry 0% entry 78%;
-  }
-  html:not([data-transition-kind]) .chapter :is(.hero-foot, .life-motto > p, .life-timeline-disclosure > summary, .artifact-reading, .institution-legacy > p) {
-   animation: chapter-scroll-recede linear forwards;
-   animation-timeline: --chapter-passage;
-   animation-range: exit 0% exit 90%;
-  }
-  html:not([data-transition-kind]) main > .chapter:not(:last-child)::before {
-   content: '';
-   position: absolute;
-   inset: auto 0 0;
-   height: clamp(40px, 8vh, 88px);
-   z-index: 5;
-   pointer-events: none;
-   background: linear-gradient(to bottom, transparent, rgb(10 16 35 / 16%));
-   animation: chapter-scroll-edge linear both;
-   animation-timeline: --chapter-passage;
-   animation-range: exit 0% exit 85%;
-  }
-  @keyframes chapter-scroll-arrive {
-   from { translate: 0 var(--chapter-passage-distance); opacity: .78; }
-   65% { opacity: 1; }
-   to { translate: none; opacity: 1; }
-  }
-  @keyframes chapter-scroll-recede {
-   from { translate: none; opacity: 1; }
-   to { translate: 0 calc(var(--chapter-passage-distance) / 3); opacity: .84; }
-  }
-  @keyframes chapter-scroll-edge {
-   from { opacity: 0; }
-   to { opacity: 1; }
-  }
- }
-}
+/* Both sides of a chapter boundary follow native scroll. The moving shapes
+   occupy the section margins, leaving the reading column in document flow. */
+@media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+  @supports (view-timeline-name: --chapter-passage) and (animation-range: entry 0% entry 85%) {
+    main > .chapter {
+      view-timeline: --chapter-passage block;
+      --strata-edge: #172844;
+      --strata-vein: #af8b71;
+    }
+    .chapter.field { --strata-edge: #e9e4dd; --strata-vein: #b6a28c; }
+    .chapter.network { --strata-edge: #382439; --strata-vein: #9b7781; }
+    .chapter.legacy { --strata-edge: #101d37; --strata-vein: #7291a8; }
+    .chapter.archive-chapter { --strata-edge: #26182e; --strata-vein: #a98273; }
 
-/* Smaller details follow their local position within the chapter. */
-@media (min-width:1000px) and (prefers-reduced-motion:no-preference) {
- @supports (animation-timeline:view()) and (animation-range:entry 0% cover 30%) {
-  html:not([data-transition-kind="chapter"]) .chapter.is-current :is(.life-columns>article,.life-motto,.life-timeline-disclosure,.knowledge-layer .layer-copy,.institution-legacy,.archive-room-chapter,.archive-room-events>article) {
-    animation:local-folio-lift 1ms cubic-bezier(.18,.68,.22,1) both;
-    animation-timeline:view(block);
-    animation-range:entry 0% cover 31%;
+    html:not([data-transition-kind]) main > .chapter:not(:first-child)::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: clamp(48px, 9vh, 84px);
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(177deg, var(--strata-edge) 40%, var(--strata-vein) 68%, var(--strata-edge) 70%);
+      clip-path: polygon(0 0, 100% 0, 100% 14%, 72% 55%, 51% 47%, 22% 84%, 0 100%);
+      transform-origin: top;
+      animation: strata-unfold linear both;
+      animation-timeline: --chapter-passage;
+      animation-range: entry 0% entry 90%;
+    }
+    html:not([data-transition-kind]) main > .chapter:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: clamp(48px, 9vh, 84px);
+      pointer-events: none;
+      z-index: 1;
+      background: linear-gradient(0deg, rgb(9 17 34 / 38%), transparent);
+      transform-origin: bottom;
+      animation: strata-recede linear both;
+      animation-timeline: --chapter-passage;
+      animation-range: exit 0% exit 80%;
+    }
+    @keyframes strata-unfold {
+      from { transform: translateY(-22%) scaleY(.36); }
+      42% { transform: translateY(0) scaleY(1); }
+      to { transform: translateY(-58%) scaleY(.68); }
+    }
+    @keyframes strata-recede {
+      from { transform: scaleY(.32); opacity: .12; }
+      to { transform: scaleY(1); opacity: .95; }
+    }
+
+    .chapter :is(.life-portrait, .knowledge-layer figure) > button {
+      overflow: clip;
+    }
+    html:not([data-transition-kind]) .chapter :is(.life-portrait, .knowledge-layer figure) > button > img {
+      animation: folio-image-arrive linear backwards;
+      animation-timeline: view(block);
+      animation-range: entry 0% cover 43%;
+    }
+    @keyframes folio-image-arrive {
+      from { transform: scale(1.09); }
+      to { transform: none; }
+    }
   }
-  html:not([data-transition-kind="chapter"]) .chapter.is-current :is(.knowledge-layer figure,.archive-room-place-feature) {
-    animation:local-folio-art 1ms cubic-bezier(.17,.58,.21,1) both;
-    animation-timeline:view(block);
-    animation-range:entry 0% cover 36%;
-  }
-  html:not([data-transition-kind="chapter"]) .chapter.is-current :is(.life-columns>article,.knowledge-layer .layer-copy,.archive-room-chapter) { position:relative; }
-  html:not([data-transition-kind="chapter"]) .chapter.is-current :is(.life-columns>article,.knowledge-layer .layer-copy,.archive-room-chapter)::after {
-   position:absolute;
-   pointer-events:none;
-   content:"";
-   inset-inline-start:0;
-   inset-block-end:-10px;
-   width:clamp(30px,5.4vw,74px);
-   height:1px;
-   background:linear-gradient(90deg,#b58a69 12%,#e2b294 62%,transparent);
-   transform-origin:left center;
-   animation:local-folio-rule 1ms linear both;
-   animation-timeline:view(block);
-   animation-range:entry 12% cover 37%;
-  }
-  @keyframes local-folio-lift { from {translate:0 13px;} to {translate:0 0;} }
-  @keyframes local-folio-art { from {translate:0 19px;} to {translate:0 0;} }
-  @keyframes local-folio-rule { from {scale:.08 1;opacity:0;} 40% {opacity:.75;} to {scale:1 1;opacity:.58;} }
- }
 }

@@ -22,14 +22,12 @@ os.environ.setdefault('MESA_SHADER_CACHE_DISABLE', 'true')
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'reference/Galaxy.jsx'
 VENDOR = ROOT / 'src/vendor/Galaxy.jsx'
-WRAPPER = ROOT / 'src/components/GalaxyAtmosphere.jsx'
 WIDTH, HEIGHT = 960, 600
 OUT = ROOT / 'review/galaxy-native.png'
 META = ROOT / 'docs/galaxy-native-render.json'
 WEBP = ROOT / 'public/images/materials/memorial-galaxy.webp'
 
 source = SOURCE.read_text()
-wrapper = WRAPPER.read_text()
 raw_shaders = {name: re.search(rf'const {name} = `([\s\S]*?)`;', source).group(1)
                for name in ('VERTEX', 'FRAGMENT')}
 shaders = {name: text.replace('${MAX_COLORS}', '4').replace('${MAX_LAYERS}', '8')
@@ -41,20 +39,18 @@ if VENDOR.exists():
     vendor_shaders = {name: re.search(rf'const {name} = `([\s\S]*?)`;', vendor_source).group(1)
                       for name in raw_shaders}
     assert vendor_shaders == raw_shaders, 'Production shader differs from the official reference.'
-colors = re.findall(r'#[0-9a-fA-F]{6}', re.search(r'MEMORIAL_STARS\s*=\s*\[(.*?)\]', wrapper).group(1))
-props = {}
-for name, literal in re.findall(r'(\w+)=\{(-?[\d.]+|true|false)\}', wrapper):
-    props[name] = json.loads(literal) if literal in ('true', 'false') else float(literal)
-for name in ('focal', 'rotation'):
-    props[name] = [float(x) for x in re.search(rf'{name}=\{{\[(.*?)\]\}}', wrapper).group(1).split(',')]
-props.update(starColors=colors, backgroundColor=re.search(r'backgroundColor="([^"]+)"',wrapper).group(1))
-assert all(props[name] == expected for name, expected in {
+# Parameters of the settled memorial sky. Generate the background offline
+# so the reading page can display it on first entry without compiling a shader.
+colors = ['#bfd0e8', '#8eabd5', '#d8cbb2']
+props = {
     'layers': 2, 'density': .7, 'glowIntensity': .2, 'starSize': .75,
-    'flareIntensity': .12, 'starSpeed': 0, 'speed': 0, 'rotationSpeed': 0,
-    'twinkleIntensity': 0, 'mouseInteraction': False, 'mouseRepulsion': False,
-    'clickWarp': False, 'intro': False, 'disableAnimation': True,
-    'transparent': False, 'backgroundColor': '#000000', 'opacity': 1,
-}.items()), 'This renderer models only the agreed static wrapper configuration.'
+    'flareIntensity': .12, 'saturation': .4, 'starSpeed': 0, 'speed': 0,
+    'rotationSpeed': 0, 'twinkleIntensity': 0, 'mouseInteraction': False,
+    'mouseRepulsion': False, 'clickWarp': False, 'intro': False,
+    'disableAnimation': True, 'transparent': False, 'backgroundColor': '#000000',
+    'opacity': 1, 'dpr': 1, 'maxPixels': 600000, 'focal': [.5, .46],
+    'rotation': [1, 0], 'starColors': colors,
+}
 assert WIDTH*HEIGHT <= props['maxPixels'], 'Render exceeds production pixel budget.'
 OUT.parent.mkdir(parents=True, exist_ok=True)
 META.parent.mkdir(parents=True, exist_ok=True)
@@ -228,9 +224,9 @@ try:
         'implementation': 'Python ctypes calling already installed Mesa EGL, surfaceless OpenGL ES3 pbuffer and llvmpipe software rasterizer; no software installed and no browser settings changed',
         'context': info, 'egl_version': f'{major.value}.{minor.value}',
         'dimensions': [WIDTH, HEIGHT], 'pixel_count': WIDTH*HEIGHT,
-        'source': str(SOURCE.relative_to(ROOT)), 'wrapper': str(WRAPPER.relative_to(ROOT)),
+        'source': str(SOURCE.relative_to(ROOT)), 'renderer': str(Path(__file__).resolve().relative_to(ROOT)),
         'source_sha256': hashlib.sha256(source.encode()).hexdigest(),
-        'wrapper_sha256': hashlib.sha256(wrapper.encode()).hexdigest(),
+        'renderer_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'raw_shader_sha256': {name: hashlib.sha256(text.encode()).hexdigest() for name,text in raw_shaders.items()},
         'compiled_shader_sha256': {name: hashlib.sha256(text.encode()).hexdigest() for name,text in shaders.items()},
         'shader_substitutions': {'MAX_COLORS': 4, 'MAX_LAYERS': 8, 'defines': ['PALETTE']},

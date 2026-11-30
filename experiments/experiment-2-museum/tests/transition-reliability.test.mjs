@@ -241,6 +241,27 @@ test('native reading across a tall chapter and back follows the viewport in one 
   });
 });
 
+test('scroll reuses chapter boundaries and remeasures after the layout changes', async () => {
+  await withHarness({}, async h => {
+    let reads = 0;
+    const tops = [0,800,1600,2400,3200,4000];
+    h.nodes.forEach((node, i) => {
+      node.getBoundingClientRect = () => { reads++; return {top: tops[i] - window.scrollY}; };
+    });
+    for (const y of [50,100,200,300,400,800,1650]) {
+      h.moveViewport(y, 'scroll');
+      h.flushFrames();
+    }
+    assert.equal(reads, h.nodes.length);
+    assert.equal(h.nodes[h.render().active].id, 'field');
+    tops[2] += 600; // The previous chapter now contains an expanded entry.
+    h.moveViewport(1650, 'resize');
+    h.flushFrames();
+    assert.equal(h.nodes[h.render().active].id, 'life');
+    assert.equal(reads, h.nodes.length * 2);
+  });
+});
+
 test('reading input interrupts a directory animation before the browser scrolls, without stealing focus', async () => {
   await withHarness({}, async h => {
     await h.nav.go(1, {focus:true, historyMode:'push'});

@@ -33,7 +33,7 @@ function layoutEdgeLabels(nodes, compact=false, selectedId=null){
  const circles=[{x:620,y:205,r:centerRadius}];
  const coreNameY=205+HIERARCHY.overview.center.radius*centerScale+32;
  const boxes=[{x:579,y:coreNameY-26,w:82,h:32}];
- nodes.forEach((n,i)=>{const[x,y]=radialSlot(i,compact,nodes),radius=nodeGeometry(n).halo*nodeDepthScale(n,i,compact,nodes)*nodeFocusScale(selectedId,n,i,compact,nodes)+3;circles.push({x,y,r:radius});const label=overviewNameLayout(n,i,compact,selectedId===n.id,nodes),w=Math.max(...label.lines.map(l=>l.length))*label.size+10;boxes.push({x:label.anchor==='start'?label.x-5:label.anchor==='end'?label.x-w+5:label.x-w/2,y:label.y-label.size,w,h:label.lines.length*20+5});});
+ nodes.forEach((n,i)=>{const[x,y]=radialSlot(i,compact,nodes),radius=nodeGeometry(n).halo*nodeDepthScale(n,i,compact,nodes)*nodeFocusScale(selectedId,n,i,compact,nodes)+3;circles.push({x,y,r:radius});const label=overviewNameLayout(n,i,compact,selectedId===n.id,nodes),w=Math.max(...label.lines.map(l=>l.length))*label.size+10;boxes.push({x:label.anchor==='start'?label.x-5:label.anchor==='end'?label.x-w+5:label.x-w/2,y:label.y-label.size,w,h:label.size+(label.lines.length-1)*label.lineHeight+5});});
  const {rx,ry}=RINGS[compact?'compact':'full'].people;
  const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
  const ellipse=(x,y)=>{const [u,v]=orbitCoordinates(x,y,true);return ((u-620)/rx)**2+((v-205)/ry)**2;};
@@ -270,7 +270,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
                 {media?.path?<image href={media.path} x={x-geometry.radius} y={y-geometry.radius} width={geometry.radius*2} height={geometry.radius*2} preserveAspectRatio={media.fit||'xMidYMin slice'} clipPath={`url(#${uid}-all-${n.id})`}/>:<text className="atlas-node-symbol" x={x} y={y+8} textAnchor="middle">{CATEGORY_MARKS[n.category]}</text>}
                 <circle className="atlas-planet-light" cx={x} cy={y} r={geometry.radius} fill={`url(#${uid}-sphere-light)`}/><path className="atlas-planet-limb" d={`M${x-geometry.radius*.76} ${y-geometry.radius*.64} A${geometry.radius} ${geometry.radius} 0 0 1 ${x+geometry.radius*.58} ${y-geometry.radius*.82}`}/>
                 </g></g>
-                {label.lines.map((line,j)=><text key={j} className="atlas-complete-name" x={label.x} y={label.y+j*20} textAnchor={label.anchor}>{line}</text>)}
+                {label.lines.map((line,j)=><text key={j} className="atlas-complete-name" x={label.x} y={label.y+j*label.lineHeight} textAnchor={label.anchor}>{line}</text>)}
                 <title>{`${n.name} · ${n.relation}`}</title>
               </g>;})}
               </g></g>

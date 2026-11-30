@@ -77,4 +77,7 @@
   max-height:clamp(300px,calc(100svh - 390px),630px);
   overscroll-behavior-y:auto;
  }
+ /* A fractional final row can leave the browser trying to scroll a fraction
+    of a pixel here instead of passing the next wheel event to the document. */
+ .archive-gallery-index-list > li {height:calc-size(auto, round(up, size, 1px))}
 }

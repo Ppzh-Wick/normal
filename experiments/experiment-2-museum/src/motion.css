@@ -1,8 +1,9 @@
-/* Ionic's iOS push/pop layering, adapted to vertical reading on a desktop. */
+/* Opaque chapter surfaces use a vertical reveal. The two sets of type never
+   blend at the seam, even when a jump starts halfway through a long chapter. */
 html[data-transition-kind=chapter] {
-  --chapter-duration: 760ms;
+  --chapter-duration: 680ms;
   --chapter-ease: cubic-bezier(.32,.72,0,1);
-  --chapter-travel: clamp(48px, 8vh, 88px);
+  --chapter-travel: clamp(60px, 11vh, 116px);
   --chapter-underlay: calc(var(--chapter-travel) / -3);
 }
 html[data-transition-kind=chapter] .strata-app > main {
@@ -32,20 +33,20 @@ html[data-nav-direction=back] .chapter[data-chapter-layer="incoming"] {
   animation-name: chapter-layer-pop-in;
 }
 @keyframes chapter-layer-push-in {
-  from { transform: translateY(var(--chapter-travel)); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from { clip-path: inset(100vh 0 0); transform: translateY(var(--chapter-travel)); }
+  to { clip-path: inset(0); transform: translateY(0); }
 }
 @keyframes chapter-layer-push-out {
-  from { transform: translateY(var(--chapter-anchor-y, 0px)); opacity: 1; }
-  to { transform: translateY(calc(var(--chapter-anchor-y, 0px) + var(--chapter-underlay))); opacity: .8; }
+  from { transform: translateY(var(--chapter-anchor-y, 0px)); }
+  to { transform: translateY(calc(var(--chapter-anchor-y, 0px) + var(--chapter-underlay))); }
 }
 @keyframes chapter-layer-pop-out {
-  from { transform: translateY(var(--chapter-anchor-y, 0px)); opacity: 1; }
-  to { transform: translateY(calc(var(--chapter-anchor-y, 0px) + var(--chapter-travel))); opacity: 0; }
+  from { clip-path: inset(var(--chapter-visible-y, 0px) 0 0); transform: translateY(var(--chapter-anchor-y, 0px)); }
+  to { clip-path: inset(calc(var(--chapter-visible-y, 0px) + 100vh) 0 0); transform: translateY(calc(var(--chapter-anchor-y, 0px) + var(--chapter-travel))); }
 }
 @keyframes chapter-layer-pop-in {
-  from { transform: translateY(var(--chapter-underlay)); opacity: .8; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translateY(var(--chapter-underlay)); }
+  to { transform: translateY(0); }
 }
 /* Small, one-time page accents follow the folio. No observer-driven replay. */
 .hero-name.split-parent{display:block!important;white-space:nowrap!important;overflow:visible!important}

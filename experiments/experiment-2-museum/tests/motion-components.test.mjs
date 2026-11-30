@@ -25,6 +25,9 @@ test('folio animation uses bounded transforms and leaves media transitions separ
  assert.match(css,/translateY\(calc\(var\(--chapter-anchor-y, 0px\) \+ var\(--chapter-underlay\)\)\)/);
  assert.doesNotMatch(css,/data-transition-kind=chapter[^{}]*::view-transition/);
  assert.match(css,/animation-duration:\s*var\(--chapter-duration\)/);
+ const chapterFrames=css.slice(css.indexOf('@keyframes chapter-layer-push-in'), css.indexOf('/* Small, one-time'));
+ assert.doesNotMatch(chapterFrames,/opacity\s*:/, 'one opaque surface must cover the other during a chapter reveal');
+ assert.match(chapterFrames,/clip-path: inset\(var\(--chapter-visible-y, 0px\) 0 0\)/);
  assert.doesNotMatch(css,/translateY\(-?100%\)/);
  assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/data-transition-kind=media/);
  assert.doesNotMatch(css,/\binfinite\b|filter:\s*blur|will-change/);

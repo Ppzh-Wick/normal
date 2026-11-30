@@ -47,9 +47,10 @@ export function overviewNameLines(node){
 export function overviewNameLayout(node,index,compact,selected,nodes){
  const[x,y]=radialSlot(index,compact,nodes),lines=overviewNameLines(node),ring=ringFor(node,compact);
  const halo=nodeGeometry(node).halo*nodeDepthScale(node,index,compact,nodes)*nodeFocusScale(selected?node.id:null,node,index,compact,nodes),size=nodeTier(node)===2?20:17;
- if(Math.abs(x-620)>ring.rx*.8){const right=x>620;return{x:x+(right?1:-1)*(halo+12),y:y+size*.35-(lines.length-1)*10,anchor:right?'start':'end',lines,size};}
- if(y<205)return{x,y:y-halo-12-(lines.length-1)*20,anchor:'middle',lines,size};
- return{x,y:y+halo+18,anchor:'middle',lines,size};
+ const lineHeight=Math.ceil(size*1.4), extraHeight=(lines.length-1)*lineHeight;
+ if(Math.abs(x-620)>ring.rx*.8){const right=x>620;return{x:x+(right?1:-1)*(halo+12),y:y+size*.35-extraHeight/2,anchor:right?'start':'end',lines,size,lineHeight};}
+ if(y<205)return{x,y:y-halo-12-extraHeight,anchor:'middle',lines,size,lineHeight};
+ return{x,y:y+halo+18,anchor:'middle',lines,size,lineHeight};
 }
 export const overviewCoreNameY=scale=>205+HIERARCHY.overview.center.radius*scale+32;
 

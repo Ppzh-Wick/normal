@@ -81,3 +81,16 @@
 }
 .archive-is-open .archive-gallery .archive-gallery-controls button{border-color:#8a8075}
 .archive-is-open .archive-gallery .archive-gallery-index-list{scrollbar-color:#8a8075 #e1dbd2}
+
+@media (min-width:1000px) {
+ /* Years and section labels already appear in the reading order. Large copies
+    behind the text show through the headings, paragraphs and image captions. */
+ .life .life-era, .field .field-display, .knowledge-layer .layer-glyph {display:none}
+ .life .life-identity h2, .life .life-motto p {line-height:1.5}
+ .archive-is-index .archive-heading h2 {line-height:1.48}
+
+ /* Text passes underneath the fixed header throughout continuous scrolling. */
+ .strata-app .masthead {background:#0a142b}
+ .strata-app.chapter-1:not(:has(.chapter-menu[open])) .masthead {background:#f3efe7}
+ .strata-app.chapter-5:has(.archive-is-index):not(:has(.chapter-menu[open])) .masthead {background:#f3ede5}
+}

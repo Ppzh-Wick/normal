@@ -11,10 +11,12 @@ export function playChapterLayers(outgoing, incoming, oldTop) {
     delete outgoing.dataset.chapterLayer;
     delete incoming.dataset.chapterLayer;
     outgoing.style.removeProperty('--chapter-anchor-y');
+    outgoing.style.removeProperty('--chapter-visible-y');
   };
   try {
     const offset = oldTop - outgoing.getBoundingClientRect().top;
     outgoing.style.setProperty('--chapter-anchor-y', offset + 'px');
+    outgoing.style.setProperty('--chapter-visible-y', Math.max(0, -oldTop) + 'px');
     outgoing.dataset.chapterLayer = 'outgoing';
     incoming.dataset.chapterLayer = 'incoming';
     const animations = [...outgoing.getAnimations(), ...incoming.getAnimations()]

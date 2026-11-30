@@ -29,7 +29,11 @@ test('the Galaxy poster uses exactly the production shaders and ships within its
  assert.match(report.kind,/not browser GPU/);
 });
 test('the memorial wrapper is static, decorative, mobile-safe and limited to the network',()=>{
- const s=read('src/components/GalaxyAtmosphere.jsx');assert.match(s,/desktop&&!reduced&&/);assert.match(s,/aria-hidden="true"/);assert.match(s,/disableAnimation=\{true\}/);assert.match(s,/intro=\{false\}/);assert.match(s,/twinkleIntensity=\{0\}/);assert.match(s,/maxPixels=\{600000\}/);
- const app=read('src/App.jsx');assert.match(app,/id="network"[\s\S]*?<GalaxyAtmosphere active=\{nav.active===3&&!menu&&!media\}/);
+ const wrapper=read('src/components/GalaxyAtmosphere.jsx');
+ assert.match(wrapper,/aria-hidden="true"/);
+ assert.match(wrapper,/className="galaxy-static"/);
+ assert.doesNotMatch(wrapper,/vendor\/Galaxy|<canvas/);
+ assert.match(read('src/App.jsx'),/id="network"[\s\S]*?<GalaxyAtmosphere\/>/);
+ assert.match(read('src/galaxy.css'),/url\('\/images\/materials\/memorial-galaxy\.webp'\)/);
  assert.match(read('src/galaxy.css'),/pointer-events:none/);assert.match(read('src/galaxy.css'),/prefers-reduced-motion:reduce/);
 });

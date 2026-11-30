@@ -2,9 +2,6 @@ import {flushSync} from 'react-dom';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {runTransition} from './transitionCoordinator.js';
 import {writeExhibitionHash} from './exhibitionLocation.js';
-import {captureReadingPosition, installPagedReading, restoreReadingPosition} from './pagedReading.js';
-
-const READING_MODE_KEY = 'experiment-2-museum.reading-mode';
 
 export function useMedia(query) {
   const [value, set] = useState(() => typeof matchMedia === 'function' && matchMedia(query).matches);
@@ -22,13 +19,6 @@ export default function useExhibition(ids) {
   const reduced = useMedia('(prefers-reduced-motion:reduce)');
   const [active, setActive] = useState(0);
   const [guided, setGuidedState] = useState(true);
-  const [long, setLong] = useState(false);
-  const [paged, setPagedState] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    try { return window.localStorage.getItem(READING_MODE_KEY) === 'paged'; }
-    catch { return false; }
-  });
-  const pageController = useRef(null);
   const index = useRef(0), locked = useRef(0);
   const mode = useRef(true), preferences = useRef({desktop, reduced, guided});
   const transitionRef = useRef(null), navigationGeneration = useRef(0), focusFrame = useRef(0);
@@ -44,7 +34,7 @@ export default function useExhibition(ids) {
     focusWaitCleanup.current = null;
   }, []);
 
-  const cancelChapter = useCallback(() => {
+  const cancelPending = useCallback(() => {
     navigationGeneration.current += 1;
     transitionRef.current?.cancel();
     transitionRef.current = null;
@@ -53,25 +43,6 @@ export default function useExhibition(ids) {
     locked.current = 0;
   }, [clearPendingFocus]);
 
-  const cancelPending = useCallback(() => {
-    pageController.current?.cancelTurn();
-    cancelChapter();
-  }, [cancelChapter]);
-
-  const setPaged = useCallback(next => {
-    if (next === paged) return;
-    // A moving page has no settled passage to anchor. Stop exactly where
-    // the reader clicked and hand that viewport back to native scrolling.
-    const interruptedY = !next && pageController.current?.isTurning() ? window.scrollY : null;
-    cancelPending();
-    const position = interruptedY === null ? captureReadingPosition(ids) : null;
-    flushSync(() => setPagedState(next));
-    if (interruptedY === null) restoreReadingPosition(ids, position, next);
-    else window.scrollTo({top: interruptedY, behavior: 'instant'});
-    try { window.localStorage.setItem(READING_MODE_KEY, next ? 'paged' : 'continuous'); }
-    catch { /* The selection still applies when the browser blocks storage. */ }
-  }, [paged, cancelPending, ids]);
-
   const setGuided = useCallback(value => {
     const next = typeof value === 'function' ? value(preferences.current.guided) : value;
     if (!next) cancelPending();
@@ -79,20 +50,6 @@ export default function useExhibition(ids) {
     mode.current = next && preferences.current.desktop;
     setGuidedState(next);
   }, [cancelPending]);
-
-  const derive = useCallback(() => {
-    if (window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1) {
-      return ids.length - 1;
-    }
-    // A small layout shift at the top of a chapter should not select its predecessor.
-    const readingLine = Math.min(innerHeight * .3, 220);
-    let current = 0;
-    ids.forEach((id, i) => {
-      const node = document.getElementById(id);
-      if (node && node.getBoundingClientRect().top <= readingLine) current = i;
-    });
-    return current;
-  }, [ids]);
 
   const go = useCallback((requested, {historyMode = 'replace', instant = false, focus = false} = {}) => {
     if (!Number.isFinite(requested) || !ids.length) return Promise.resolve(false);
@@ -125,7 +82,6 @@ export default function useExhibition(ids) {
         flushSync(() => {
           index.current = i;
           setActive(i);
-          setLong(el.offsetHeight > innerHeight + 100);
         });
         if (generation !== navigationGeneration.current) return false;
         if (historyMode && location.hash.split('?')[0] !== '#' + ids[i]) {
@@ -194,31 +150,33 @@ export default function useExhibition(ids) {
   }, [guided, desktop, reduced, cancelPending]);
 
   useEffect(() => {
-    if (!paged || !desktop || !guided) return;
-    const controller = installPagedReading({ids, reduced, cancelNavigation: cancelChapter});
-    pageController.current = controller;
-    return () => {
-      controller.destroy();
-      pageController.current = null;
-    };
-  }, [paged, desktop, guided, reduced, ids, cancelChapter]);
-
-  useEffect(() => {
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
     let scrollFrame = 0, restoreFrame = 0, settleTimer = 0, disposed = false;
+    const chapters = ids.map(id => document.getElementById(id));
+    let chapterTops = null, lastScroll = 0;
     const sync = () => {
       if (disposed || restoreFrame || performance.now() < locked.current) return;
       // Only the settled sections expose their real geometry. Native Home/End,
       // scrollbar dragging and resizing during the turn must still be reconciled.
       if (transitionRef.current) { syncWhenSettled.current = scheduleSync; return; }
-      const i = derive();
-      const changed = index.current !== i;
+      const y = window.scrollY;
+      // Cache stable document positions so ordinary wheel input does not force a
+      // layout read for every chapter on every frame. Disclosures, fonts and
+      // viewport changes invalidate them through the size observer below.
+      if (!chapterTops) {
+        chapterTops = chapters.map(el => el ? el.getBoundingClientRect().top + y : Infinity);
+        lastScroll = document.documentElement.scrollHeight - innerHeight;
+      }
+      const readingLine = y + Math.min(innerHeight * .3, 220);
+      let i = ids.length - 1;
+      if (y <= 0 || y < lastScroll - 1) {
+        while (i > 0 && chapterTops[i] > readingLine) i--;
+      }
+      if (index.current === i) return;
       index.current = i;
       setActive(i);
-      const el = document.getElementById(ids[i]);
-      setLong(el?.offsetHeight > innerHeight + 100);
-      if (changed && location.hash.split('?')[0] !== '#' + ids[i]) {
+      if (location.hash.split('?')[0] !== '#' + ids[i]) {
         writeExhibitionHash('#' + ids[i], 'replace');
       }
     };
@@ -234,7 +192,7 @@ export default function useExhibition(ids) {
     // Scrolling belongs to the browser. A vertical gesture can also take over
     // from a directory animation without losing the first movement.
     const interruptChapterAnimation = e => {
-      if (pageController.current || !transitionRef.current || !e.deltaY || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
+      if (!transitionRef.current || !e.deltaY || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
           Math.abs(e.deltaX) > Math.abs(e.deltaY) || document.querySelector('dialog:modal')) return;
       cancelPending();
       scheduleSync();
@@ -274,13 +232,14 @@ export default function useExhibition(ids) {
         if (generation === navigationGeneration.current) restore(true);
       });
     };
-    const sizeObserver = new ResizeObserver(() => {
-      const el = document.getElementById(ids[index.current]);
-      setLong(el?.offsetHeight > innerHeight + 100);
-    });
-    ids.forEach(id => { const el = document.getElementById(id); if (el) sizeObserver.observe(el); });
+    const layoutChanged = () => {
+      chapterTops = null;
+      scheduleSync();
+    };
+    const sizeObserver = new ResizeObserver(layoutChanged);
+    chapters.forEach(el => { if (el) sizeObserver.observe(el); });
     window.addEventListener('scroll', scheduleSync, {passive: true});
-    window.addEventListener('resize', scheduleSync);
+    window.addEventListener('resize', layoutChanged);
     window.addEventListener('wheel', interruptChapterAnimation, {passive: true});
     window.addEventListener('keydown', preventChapterKeyScroll);
     window.addEventListener('popstate', scheduleRestore);
@@ -296,13 +255,13 @@ export default function useExhibition(ids) {
       history.scrollRestoration = previousRestoration;
       sizeObserver.disconnect();
       window.removeEventListener('scroll', scheduleSync);
-      window.removeEventListener('resize', scheduleSync);
+      window.removeEventListener('resize', layoutChanged);
       window.removeEventListener('wheel', interruptChapterAnimation);
       window.removeEventListener('keydown', preventChapterKeyScroll);
       window.removeEventListener('popstate', scheduleRestore);
       window.removeEventListener('hashchange', scheduleRestore);
     };
-  }, [ids, derive, go, setGuided, cancelPending]);
+  }, [ids, go, cancelPending]);
 
-  return {active, guided: guided && desktop, setGuided, paged: paged && desktop && guided, setPaged, go, cancelPending, reduced, desktop, long};
+  return {active, guided: guided && desktop, setGuided, go, cancelPending, reduced, desktop};
 }

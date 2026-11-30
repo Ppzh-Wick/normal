@@ -21,6 +21,26 @@ try {html=renderToStaticMarkup(React.createElement(mod.exports.default));}
 finally {if(prior===undefined) delete globalThis.matchMedia;else globalThis.matchMedia=prior;}
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
 
+test('returning desktop readers see the directory and continuous content with a saved paging preference', () => {
+ const matchMedia = query => ({matches:query.includes('min-width')});
+ const saved = ['window','matchMedia'].map(key => [key,Object.getOwnPropertyDescriptor(globalThis,key)]);
+ const storage = new Map([['experiment-2-museum.reading-mode','paged']]);
+ globalThis.matchMedia = matchMedia;
+ globalThis.window = {matchMedia, location:{hash:'#life'}, localStorage:{getItem:key=>storage.get(key)}};
+ try {
+  const markup = renderToStaticMarkup(React.createElement(mod.exports.default));
+  const header = markup.match(/<header class="masthead">[\s\S]*?<\/header>/)[0];
+  assert.match(header,/展览目录/);
+  assert.doesNotMatch(header,/整页翻阅|连续滚动/);
+  assert.doesNotMatch(markup,/data-reading-mode="paged"|data-reading-sheet=/);
+ } finally {
+  for (const [key,descriptor] of saved) {
+   if (descriptor) Object.defineProperty(globalThis,key,descriptor);
+   else delete globalThis[key];
+  }
+ }
+});
+
 test('all six chapter regions reference existing labels and contain semantic headings',()=>{
  const chapterIds=['opening','life','field','network','legacy','archive'];
  const elements=[...html.matchAll(/<[a-z][^>]*>/g)].map(m=>attrs(m[0]));
