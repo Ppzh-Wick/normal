@@ -23,7 +23,7 @@ export function createPaperFrames(motionCanvas, detailCanvas, invalidate) {
   const cache = createPaperSheetCache(invalidate);
   const detail = createPaperDetail(invalidate);
   let lastInput = null, direction = 1;
-  let motionPose = -1, detailPose = -1, detailQuality = '';
+  let motionPose = -1, detailPose = -1, detailQuality = 0;
 
   function paint(progress, screenPixels, refine) {
     if (!motion) return 'failed';
@@ -40,9 +40,9 @@ export function createPaperFrames(motionCanvas, detailCanvas, invalidate) {
     const full = highDensity && cache.pixels(group, true) && cache.pixels(nextGroup, true);
     const source = full ? wide : normal;
     const first = cache.pixels(group, !!full), second = cache.pixels(nextGroup, !!full);
-    const output = firstDetail || secondDetail ? ultra : source;
+    const output = firstDetail && secondDetail ? ultra : source;
     const isDetail = output !== normal;
-    const quality = source.width + '/' + output.width;
+    const quality = output.width;
     if (isDetail && detailPose === target && detailQuality === quality) return 'detail';
     if (!isDetail && motionPose === target) return 'canvas';
     if ((!first && !firstDetail) || (!second && !secondDetail)) {
@@ -78,7 +78,7 @@ export function createPaperFrames(motionCanvas, detailCanvas, invalidate) {
     detail.release();
     lastInput = null;
     motionPose = detailPose = -1;
-    detailQuality = '';
+    detailQuality = 0;
     if (detailCanvas.width > 1) detailCanvas.width = detailCanvas.height = 1;
   }
   return {paint, release};
