@@ -23,6 +23,9 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
     let nearby = false, requested = false, videoFailed = false;
     let request = 0, submitted = -1;
     let input = -1, pose = 0, displayed = 0;
+    // A cold visit can first show a whole film frame. Keep that same pose
+    // when its sheets arrive and when the visitor scrolls back to this point.
+    const visitedPoses = new Map();
     let fast = false, fineTimer = 0, standbyTimer = 0, waitingForSheets = false;
     const opening = stage.querySelector('.pl-still'), ending = stage.querySelector('.pl-end');
 
@@ -31,6 +34,13 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
     }
     function show(surface) {
       if (stage.dataset.surface !== surface) stage.dataset.surface = surface;
+    }
+    function rememberPose(target, value) {
+      if (!visitedPoses.has(target)) {
+        if (visitedPoses.size >= 8192) visitedPoses.delete(visitedPoses.keys().next().value);
+        visitedPoses.set(target, value);
+      }
+      return visitedPoses.get(target);
     }
     function prepareFilm() {
       if (video.hasAttribute('src')) return;
@@ -55,8 +65,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
         if (submitted === index || Math.abs(target - decoded) < Math.abs(target - displayed)) {
           show('video');
           displayed = decoded;
-          // Refining a stationary film frame must preserve its camera pose.
-          if (submitted === index) pose = decoded;
+          if (submitted === index) pose = rememberPose(target, decoded);
         }
       }
       if (submitted !== index) {
@@ -84,7 +93,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
         }, 65);
         if (fast) fineTimer = setTimeout(() => {fast = false; queue();}, 80);
         input = target;
-        pose = target;
+        pose = visitedPoses.get(target) ?? target;
       }
       const aspect = width / height;
       const imageWidth = aspect >= 1.6 && aspect <= 2 ? Math.max(width, height * 16/9) : Math.min(width, height * 16/9);
@@ -98,6 +107,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
       } else if (status === 'ready') {
         show('canvas');
         displayed = pose;
+        rememberPose(target, pose);
         if (fast) useFilm(target, status, false);
       } else {
         useFilm(target, status);
