@@ -7,6 +7,7 @@ export default function useExhibitionScroll(enabled) {
   useLayoutEffect(() => {
     if (!enabled) return;
     const scroll = new Lenis({duration: .6, wheelMultiplier: 1, touchMultiplier: 2});
+    const classroom = document.getElementById('classroom');
     let frame = 0;
     function advance(time) {
       frame = 0;
@@ -25,6 +26,15 @@ export default function useExhibitionScroll(enabled) {
     function beforeWheel(event) {
       const dialog = event.target.closest?.('dialog[open]');
       if (dialog) dialog.setAttribute('data-lenis-prevent', '');
+      // Seek the classroom film from native wheel travel, including when the
+      // pointer is over the fixed header. A Lenis easing tail would keep it moving.
+      const bounds = classroom?.getBoundingClientRect();
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
+      // A single large gesture can cross the section boundary from either side.
+      const direct = bounds && bounds.top < window.innerHeight + Math.max(0, delta)
+        && bounds.bottom > Math.min(0, delta);
+      if (direct && scroll.isScrolling) synchronize();
+      scroll.options.smoothWheel = !direct;
       if (!frame) scroll.time = performance.now();
     }
     window.addEventListener('wheel', beforeWheel, {capture: true, passive: true});

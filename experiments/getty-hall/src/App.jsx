@@ -280,7 +280,7 @@ export function App(){
         const extraKind=campus?'classroom':c.id==='life-chapter'?'river':null;
         return <LongChapter key={c.id} chapter={c} language={language} reading={reading} onOpen={show}
           afterStory={extraKind&&<>
-            {campus&&<PaperLesson language={language} onNext={()=>show('model')}/>}
+            {campus&&<PaperLesson language={language} still={reading || reduced} onNext={()=>show('model')}/>}
             <ArchiveFilmButton kind={extraKind} language={language} sound={sound} blocked={!!overlay} onOpen={show}/>
           </>}>
           {scene}
