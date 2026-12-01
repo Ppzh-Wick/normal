@@ -19,20 +19,21 @@ function useDefaultPoster(event) {
 export default function PaperLesson({onNext, language='zh', still=false}) {
   const en = language === 'en';
   const track = useRef(null), frame = useRef(null), media = useRef(null), canvas = useRef(null);
+  const detailCanvas = useRef(null);
   const [failed, setFailed] = useState(false);
   const staticView = still || failed;
 
   useLayoutEffect(() => {
     if (staticView) return;
     const section = track.current, stage = frame.current, video = media.current;
-    const frames = createPaperFrames(canvas.current, queue);
+    const frames = createPaperFrames(canvas.current, detailCanvas.current, queue);
     let nearby = false, requested = false, videoFailed = false;
     let request = 0, submitted = -1;
     let input = -1, pose = 0, displayed = 0;
     // A cold visit can first show a whole film frame. Keep that same pose
     // when its sheets arrive and when the visitor scrolls back to this point.
     const visitedPoses = new Map();
-    let fast = false, fineTimer = 0, standbyTimer = 0, waitingForSheets = false;
+    let settled = false, restTimer = 0, anticipateFilm = false, waitingForSheets = false;
     const opening = stage.querySelector('.pl-still'), ending = stage.querySelector('.pl-end');
 
     function queue() {
@@ -61,7 +62,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
     }
     function useFilm(target, sheetStatus, reveal = true) {
       if (videoFailed) {
-        if (sheetStatus === 'failed') setFailed(true);
+        if (sheetStatus === 'failed' && (settled || target === 0 || target === 1)) setFailed(true);
         return;
       }
       if (!requested || video.readyState < 1 || video.seeking) return;
@@ -88,33 +89,34 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
       const travel = Math.max(1, rect.height - height);
       const displacement = -rect.top;
       const inViewport = rect.top < window.innerHeight && rect.bottom > 0;
-      if (inViewport && !videoFailed) startBackup();
+      if (rect.top < window.innerHeight * 1.8 && rect.bottom > -height * .8 && !videoFailed) startBackup();
       const target = displacement <= .5 ? 0 : displacement >= travel - .5 ? 1 : displacement / travel;
       if (target !== input) {
-        fast = input >= 0 && Math.abs(target - input) * travel >= Math.max(24, height * .035);
-        clearTimeout(fineTimer);
-        clearTimeout(standbyTimer);
-        if (inViewport) standbyTimer = setTimeout(() => {
-          if (nearby && !waitingForSheets) useFilm(input, 'ready', false);
-        }, 65);
-        if (fast) fineTimer = setTimeout(() => {fast = false; queue();}, 80);
+        anticipateFilm = input >= 0 && Math.abs(target - input) * lastFilmFrame >= .75;
+        settled = false;
+        clearTimeout(restTimer);
+        if (target > 0 && target < 1) restTimer = setTimeout(() => {
+          settled = true;
+          queue();
+        }, 150);
         input = target;
         pose = visitedPoses.get(target) ?? target;
       }
       const aspect = width / height;
       const imageWidth = aspect >= 1.6 && aspect <= 2 ? Math.max(width, height * 16/9) : Math.min(width, height * 16/9);
-      const status = frames.paint(pose, imageWidth * window.devicePixelRatio, fast, inViewport && target > 0 && target < 1);
-      if (status === 'ready') stage.classList.add('pl-drawn');
+      const status = frames.paint(pose, imageWidth * window.devicePixelRatio, inViewport && settled);
+      const ready = status === 'canvas' || status === 'detail';
+      if (ready) stage.classList.add('pl-drawn');
       const poster = target === 0 ? opening : target === 1 ? ending : null;
-      waitingForSheets = status !== 'ready' && !(poster?.complete && poster.naturalWidth);
+      waitingForSheets = !ready && !(poster?.complete && poster.naturalWidth);
       if (poster?.complete && poster.naturalWidth) {
         displayed = target;
         show(target === 0 ? 'opening' : 'end');
-      } else if (status === 'ready') {
-        show('canvas');
+      } else if (ready) {
+        show(status);
         displayed = pose;
         rememberPose(target, pose);
-        if (fast) useFilm(target, status, false);
+        if (anticipateFilm || settled) useFilm(target, status, false);
       } else {
         useFilm(target, status);
       }
@@ -128,9 +130,9 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
         queue();
       }
       else {
-        clearTimeout(fineTimer);
-        clearTimeout(standbyTimer);
-        fast = waitingForSheets = false;
+        clearTimeout(restTimer);
+        settled = anticipateFilm = waitingForSheets = false;
+        input = -1;
         frames.release();
       }
     }, {rootMargin:'180% 0px'});
@@ -159,8 +161,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
       opening.removeEventListener('load', queue);
       ending.removeEventListener('load', queue);
       cancelAnimationFrame(request);
-      clearTimeout(fineTimer);
-      clearTimeout(standbyTimer);
+      clearTimeout(restTimer);
       for (const event of ['loadedmetadata','loadeddata']) video.removeEventListener(event, queue);
       video.removeEventListener('seeked', onSeeked);
       video.removeEventListener('error', onError);
@@ -178,7 +179,8 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
         <img className="pl-still" src={mediaRoot + poster + '.webp'} srcSet={posterSources(poster)} sizes="100vw" alt="" decoding="async" loading="lazy" onError={useDefaultPoster}/>
         {!staticView && <>
           <video ref={media} aria-hidden="true" muted playsInline preload="none" disablePictureInPicture/>
-          <canvas ref={canvas} width={1280} height={720} aria-hidden="true"/>
+          <canvas className="pl-motion" ref={canvas} width={1280} height={720} aria-hidden="true"/>
+          <canvas className="pl-detail" ref={detailCanvas} width={1} height={1} aria-hidden="true"/>
           <img className="pl-end" src={mediaRoot + 'classroom-section.webp'} srcSet={posterSources('classroom-section')} sizes="100vw" alt="" decoding="async" loading="lazy" onError={useDefaultPoster}/>
         </>}
       </figure>

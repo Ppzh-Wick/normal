@@ -8,11 +8,10 @@ export function paperDetailURL(index) {
 // The preview has isolated 4K samples. Only one can occur in a pair of
 // consecutive poses. Keep the most recently decoded sample for reversals.
 export function createPaperDetail(invalidate) {
-  let wanted = -1, loaded = -1, image = null, loading = null, timer = 0;
+  let wanted = -1, loaded = -1, image = null, loading = null;
   const failed = new Set();
 
   function cancel() {
-    clearTimeout(timer);
     if (loading) {
       loading.onload = loading.onerror = null;
       loading.removeAttribute('src');
@@ -27,30 +26,28 @@ export function createPaperDetail(invalidate) {
     cancel();
     wanted = index;
     if (index < 0 || index === loaded || failed.has(index)) return;
-    timer = setTimeout(() => {
-      const candidate = new Image();
-      loading = candidate;
-      candidate.decoding = 'async';
-      candidate.fetchPriority = 'low';
-      candidate.onerror = () => {
-        if (loading !== candidate) return;
+    const candidate = new Image();
+    loading = candidate;
+    candidate.decoding = 'async';
+    candidate.fetchPriority = 'low';
+    candidate.onerror = () => {
+      if (loading !== candidate) return;
+      failed.add(index);
+      loading = null;
+    };
+    candidate.onload = async () => {
+      try { await candidate.decode(); } catch { /* WebKit can reject a drawable image. */ }
+      if (loading !== candidate) return;
+      loading = null;
+      if (candidate.naturalWidth !== 3840 || candidate.naturalHeight !== 2160) {
         failed.add(index);
-        loading = null;
-      };
-      candidate.onload = async () => {
-        try { await candidate.decode(); } catch { /* WebKit can reject a drawable image. */ }
-        if (loading !== candidate) return;
-        loading = null;
-        if (candidate.naturalWidth !== 3840 || candidate.naturalHeight !== 2160) {
-          failed.add(index);
-          return;
-        }
-        image = candidate;
-        loaded = index;
-        invalidate();
-      };
-      candidate.src = paperDetailURL(index);
-    }, 110);
+        return;
+      }
+      image = candidate;
+      loaded = index;
+      invalidate();
+    };
+    candidate.src = paperDetailURL(index);
   }
 
   function release() {

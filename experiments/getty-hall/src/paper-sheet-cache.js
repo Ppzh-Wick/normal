@@ -138,15 +138,17 @@ export function createPaperSheetCache(onReady) {
     const signature = [group, upperGroup, step, !!wide].join('/');
     if (previous === signature) return;
     previous = signature;
-    const ids = [...new Set([group, upperGroup, group+step, upperGroup+step, group-step, group+2*step, group+3*step])]
+    const leading = step > 0 ? upperGroup : group;
+    const ids = [...new Set([group, upperGroup, leading+step, leading+2*step, leading-step, leading+3*step])]
       .filter(id => Number.isInteger(id) && id >= 0 && id < groupCount);
     const targets = ids.filter(id => id === group || id === upperGroup);
-    const both = id => wide ? [entry(id,false), entry(id,true)] : [entry(id,false)];
-    required = targets.flatMap(both);
-    const windows = ids.slice(0,3).map(id => entry(id,false));
-    if (wide) windows.push(...ids.slice(0,2).map(id => entry(id,true)));
-    decodeWindow = [...new Set([...required,...windows])];
-    fetchWindow = [...new Set([...decodeWindow,...ids.flatMap(both)])];
+    const motion = ids.map(id => entry(id,false));
+    required = targets.map(id => entry(id,false));
+    if (wide) required.push(...targets.map(id => entry(id,true)));
+    // Look ahead along the gesture at motion resolution. Decode full-HD
+    // sheets only for the pose the visitor has stopped to inspect.
+    decodeWindow = [...new Set([...required,...motion.slice(0,4)])];
+    fetchWindow = [...new Set([...decodeWindow,...motion])];
     for (const asset of entries.values()) {
       if (asset.pixels && !decodeWindow.includes(asset)) {discard(asset.pixels); asset.pixels = null;}
     }
