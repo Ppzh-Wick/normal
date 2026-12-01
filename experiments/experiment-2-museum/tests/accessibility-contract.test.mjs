@@ -455,6 +455,7 @@ test('all public atlas records describe the relationship shown on focus or hover
   assert.ok(record.relationHint.length < record.relationSummary.length,record.id);
   assert.equal(record.relationSummary,source.relationSummary);
   assert.equal(record.relation,source.relation);
+  assert.match(record.relation,/^[\p{Script=Han}]{2,5}$/u,record.id);
   assert.ok(record.relationSummary.includes('李承三'),record.id);
  }
  assert.match(published.find(n=>n.id==='stille').relationHint,/施蒂勒教李承三/);
@@ -475,6 +476,12 @@ test('a hovered link previews its own record without switching the open folio',(
   assert.ok(!preview());
   node('xu-kaili').props.onFocus();
   assert.equal(preview().props.node.relationHint,node('xu-kaili').props['aria-description']);
+  const tooltip=renderToStaticMarkup(preview());
+  state[9]=false;
+  const caption=find(edge('xu-kaili'),el=>el.type==='text').props.children;
+  assert.equal(caption,'获荐主编');
+  assert.ok(tooltip.includes('>'+caption+'</span>'),'wide tooltip and narrow edge show the same short label');
+  state[9]=true;
   node('xu-kaili').props.onBlur();
   assert.ok(!preview());
   assert.equal(state[3].id,'stille');

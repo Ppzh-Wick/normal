@@ -118,8 +118,8 @@ export default function RelationPreview({ node, svgRef, showLabels, view, frame 
       }
       document.fonts.removeEventListener('loadingdone', position);
     };
-  }, [node.id, node.relationHint, svgRef, showLabels, view.x, view.y, view.scale, frame]);
+  }, [node.id, node.relation, svgRef, showLabels, view.x, view.y, view.scale, frame]);
 
   return <span ref={ref} className="atlas-relation-preview" role="tooltip"
-    data-relation-preview={node.id} data-placement="legend">{node.relationHint}</span>;
+    data-relation-preview={node.id} data-placement="legend">{node.relation}</span>;
 }
