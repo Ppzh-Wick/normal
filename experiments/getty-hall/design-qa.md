@@ -1,25 +1,45 @@
-# Concert Hall Study · desktop verification
+# 李承三展 · 四章桌面验收
 
-The reference is Getty’s [Sculpting Harmony](https://gehry.getty.edu/). The comparison used the settled opening, the chapter menu, the interactive story, the model viewer, the editorial transition and the collection on a 1440 × 900 desktop. The [design director’s interview](https://the-brandidentity.com/project/with-type-that-moves-and-dances-resn-designs-the-sculpting-harmony-exhibition-to-dramatic-effect) gives additional context for the changing typography.
+当前验收对象为 `test` 工作区的生产构建。展览从人物简介进入关系图谱，再沿生平时间线走到成都的课堂，最后在慧园的承三亭与师生回忆中结束。展品索引从目录或页尾另行打开。
 
-Run `npm ci` and `npm run dev` to open the experiment from this directory. `npm run build` produces the static client in `dist/client`. The initial page requires no external image, font, video or JavaScript service. Links to documentation and original photographs open their sources.
+## 四章版
 
-## Observations
+本轮视觉与交互验收结果为 `final result: passed`。桌面主流程在 1512 × 777 和 1280 × 720 CSS 像素下验证。
 
-| Interaction | Check |
-| --- | --- |
-| Opening | The orange field, upper drawing, independently stretched two-line title and corner navigation were compared side by side. All 16 letters rendered. The 71 architectural strokes appear progressively. Silence, sound entry and ordinary scrolling all lead into the experience. |
-| Prologue | The scroll position drives a native video element. In the current build, a 120 CSS pixel wheel movement advances about 0.46 seconds at a 1440 × 900 viewport. Reversing the input returns the video to its original frame. The pointer remains free to scroll away at either end. |
-| Chapters | The coral menu navigates to each film. All three played locally. Each offers three selectable shots. Covering the player or leaving its section pauses playback. The editorial title sweeps across the previous scene and retreats on reverse scroll. |
-| Desktop gesture pacing | At 1440 × 900, the same 120 CSS pixel wheel input advances the opening by 8.6%, the chapter card by 10.3%, and the editorial sheet by 6.0% of its width. The previous build advanced by 17.8%, 20.5%, and 14.1%, respectively. A symmetric reverse gesture restored the starting position in all three scenes. |
-| Models | The auditorium, metal shell and organ each render a distinct scene. Mouse dragging changes the view, Home restores the camera and the wheel scrolls normally over the scene. With WebGL unavailable the photograph stands in for the model. |
-| Collection | Nine local photographs open in the detail view. The thumbnail rail, previous/next, metadata, original-source link and Escape work. Closing returns focus to the item. |
-| Desktop layout | The production client had no horizontal overflow at 1024, 1280 or 1512 CSS pixels in Chromium. The integrated playback and navigation run reported zero JavaScript errors or failed HTTP responses. |
-| macOS WebKit | At 1512 × 777, opening chapter I from the menu and returning to it with browser history both aligned the story exactly with the top of the viewport. The collection loaded its photographs, changed selections and toggled metadata. |
-| Reading preferences | Reduced motion starts the films paused and removes animated transitions. The reading edition exposes all three essays and the collection. |
+- 目录按顺序列出人物介绍、生平时间线、建设与教学、怀念先生。第一章题页、展开的纸面和封面按住时的对应色都已改用紫色 #AE8BFA，已在浏览器核对三个位置的实际样式。第一章的肖像与出生年月和籍贯同屏。图谱默认选中排在首位的全图，展示全部 24 条关系。三圈节点从中心向外逐级变小。已核对中英文悬停提示、关系方向、人物详情及返回后的键盘焦点。
+- 按 15.64 秒桌面录屏对照第一、二章。固定黑底上的中央画框从约 20% 展开至满屏；退场缩至 70%，亮度降至 20%，正文从下方接入。1512 × 777 下逐段核对宽度、透明度及交互启用状态，反向滚回同一位置时参数一致。减少动态模式使用静态布局。
+- 第二章从李承三版 Active Theory 的实时开场进入。沿正文滚动可经过人物简介、年份墙和收尾，点入年份也可独立浏览。已测试原版生平导航、36 条主要年份、1917 年搜索及详情、Escape 返回、末端滚轮交接，以及无 WebGL 时的年份阅读版。桌面预览浏览器已核对嵌入页面的“生平”“联系”和音频控件。
+- 以 Getty 第三章的橙色大字和照片两帧为参考。原版色值为 `#ffa441`，纸面起始宽度为视口的 87%。在 1512 × 777 下，从题头齐顶再滚动 1.78 个视口，李承三展的露天课堂照片左上角约为 (147, 13)，原版对应图窗约为 (146, 13)。标题和图像随反向滚动复位。章节所用中文按汉字的实际墨迹范围适配。
+- 实测滚轮前进 120 像素、反向 120 像素后返回同一坐标。沿图文覆盖动画往返 360 像素，题头位置差小于 1 像素。另验证了两部补充影片的文字稿、交互模型、长文图片放大，以及展品索引打开后的返回。
+- 在系统 WebKitLegacy 下从时间线反向跳至第一章，修复了标题页粘滞定位残留。1512 × 777 和 1280 × 720 两个视口的返回截图均重新显示紫色题页、肖像和正文。真实 Safari 的触摸板及硬件三维表现待实机确认。
+- 1280 × 720 下中英文四章题页、阅读版及减少动态模式均无水平溢出，简介与图片、标题之间有净空。构建成功，四项现有静态服务测试通过。
 
-## Scope of the comparison
+[初版四章滚动预览](../../../outputs/李承三展-四章滚动预览.gif) · [初版第一章人物图谱](../../../work/li-four-chapter-qa/graph.jpg) · [初版第二章时间线](../../../work/li-four-chapter-qa/timeline.jpg) · [第三章题头](../../../work/li-four-chapter-qa/orange-title.jpg) · [慧园承三亭](../../../work/li-four-chapter-qa/pavilion.jpg)
 
-This is an independent music-hall study. The letterforms, ink drawings, models, ambient sound and film edits were prepared for this implementation. The opening film incorporates credited archival aerial footage. The three chapter films use photographs, with credits in the index. Getty’s original features filmed interviews, recordings and 171 archival selections. These differences are visible in the side-by-side comparison.
+## 初版历史验收
 
-Final result: passed for the tested desktop technical interactions.
+以下记录对应重排为四章之前的版本。
+
+## 封面出场与长文题头
+
+桌面设计对照结果为 `final result: passed`。原站、换字试映和主展均在 1440 × 900 CSS 像素、1 倍像素密度下取帧。另用 1512 × 777 和 1280 × 600 窗口验收输入、文字边界和减少动态设置。[两种文字的实景对照](../../../work/li-motion-qa/原版与换字展览-实景对照.jpg) · [两段动态录制](../../../work/li-motion-qa/换字试映-两段动效.gif)
+
+- 封面上下两行分别使用姓名和生卒年。主展在打开或选择入场声音时播放，沿用原站的半屏上移、逐字错峰和三段行高分配。中文每行按实际字数分配时间。声音与目录在开场中均可点击，滚轮可随时离开。
+- 首章从黑色影片进入「岩层怎样走进课堂？」。纸面从右下方露出，上升时保留左侧影片，随后铺满屏宽。在原版的五个滚动采样位置，标题外框的坐标及大小与主展对齐。向前滑动 450 像素，再原路滑回，纸面回到相同位置。
+- 换字试映由本机 Getty 桌面存档播放。封面两行由原引擎分别控制三个、九个字形，第一章正文题头沿用原来的纸色与时间线。主展使用李承三的手绘图、档案影像和章节配色。
+
+## 展厅和媒体
+
+- 在桌面浏览器打开生产预览，走通从目录进入第二章、选中短片镜头、进入阶地模型、打开手绘原图、关闭后继续阅读的路线。[初版六幅桌面实景](../../../work/li-exhibit-qa/full-desktop.jpg)
+- 序章和尾声的摄影序列按滚动进度正反向取帧。两段均从 12% 前进到 85%、再退到 25% 核对取帧，滚回首帧时与最初像素一致。保持在封面时，两段视频的请求数为零。切断视频请求仍可浏览并打开原图。
+- 三部档案短片均为 24 秒。逐章测试播放、暂停、进度、三个镜头、文字稿选段、关闭目录及影片恢复。卷幕覆盖大半影像时播放器暂停，返回后从保留的位置继续。有声模式还验证了环境音与短片的交接。
+- 课堂叠纸、廖家山阶地和地质构造线架均为示意复原。逐章测试鼠标拖转、切换观察点、资料面板、源图、退出及焦点恢复。关闭 GPU 的 Chromium 在 1512 × 777 窗口连续拖动每个模型 90 帧，帧间隔 P95 在 16.7–16.8 毫秒之间。
+- 影片与卷幕之间保留 0.65 个视口的完整画面。分别测试鼠标点击和浏览器主动将底部控件滚入视野。原生滚轮输入 160 像素时，页面前进 160 像素。影片加载失败时，仍可查看静态史料、选择镜头、打开文字稿和模型。
+
+## 长文和档案
+
+- 嘉陵江和建校两处对照图册已在 1512 × 777、1024 × 620 窗口检查中英文。滚动 180 像素时，左侧史料图保持固定，右栏正文移动 180 像素。短窗口和减少动态模式可顺序阅读。
+- 长文图片按原尺寸比例预留空间。延迟 11 张图片响应、滚至第三章再放行，十二节正文的位置与文档总高度变化均为 0 像素。切换语言时以当前读到的段落对齐。
+- 索引支持 12、24、26 件分批展开及收起。逐件核对标题、来源和图像解码。原图查看器验证了缩略图定位、资料显隐、前后切换、放大拖看、Escape 关闭和返回焦点。
+- 检查了中英文目录、阅读版、系统减少动态设置、浏览器后退、锚点直达。1280 × 600 的英文首章实景中，两行标题的字形之间有 14 像素净空。
+- Vite 生产构建和四项现有静态服务与打包测试通过。桌面自动化使用 Chromium，Safari 真机触摸板手感尚待确认。

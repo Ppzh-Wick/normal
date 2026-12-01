@@ -1,0 +1,138 @@
+import React, {useEffect, useRef, useState} from 'react';
+import './life-timeline.css';
+
+const root = import.meta.env.BASE_URL + 'life-timeline/';
+const edition = root + 'unsupported.html#life';
+
+function ReadingTimeline({english}) {
+  const [records, setRecords] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(root + 'assets/cms/projects-dev.json', {signal:controller.signal})
+      .then(response => response.json())
+      .then(items => setRecords(items.filter(item => item.recordType === 'year').sort((a,b) => a.year - b.year)))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return <section id="life-timeline" className="lt-reading" lang="zh-CN">
+    <details>
+      <summary>{english ? 'Read the chronology in Chinese' : '按年份阅读生平'}</summary>
+      {records.map(item => <article key={item.slug}><h3>{item.name}</h3><p>{item.description}</p></article>)}
+      {records.length === 0 && <a href={edition}>查看全部年份</a>}
+    </details>
+  </section>;
+}
+
+
+function LiveTimeline({english, sound, blocked, onSoundChange}) {
+  const host = useRef(null), frame = useRef(null), progress = useRef(0);
+  const [near, setNear] = useState(false), [visible, setVisible] = useState(false);
+  const [covered, setCovered] = useState(false), [interaction, setInteraction] = useState('passive');
+  const [hidden, setHidden] = useState(document.hidden);
+  const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const audible = sound && visible && !hidden && !covered && !blocked;
+
+  function send(type, value) {
+    frame.current?.contentWindow?.postMessage({source:'li-exhibition', type, value}, location.origin);
+  }
+
+  useEffect(() => {
+    const node = host.current, preference = matchMedia('(prefers-reduced-motion: reduce)');
+    const preload = new IntersectionObserver(([entry]) => {
+      setNear(entry.isIntersecting);
+      if (!entry.isIntersecting) setInteraction('passive');
+    }, {rootMargin:'220% 0px'});
+    const visibility = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const updateVisibility = () => setHidden(document.hidden);
+    const motion = () => { setReduced(preference.matches); setInteraction('passive'); };
+    const initialTravel = node.style.getPropertyValue('--lc-scene-travel');
+    if (initialTravel) progress.current = Number(initialTravel);
+    function travel(event) {
+      progress.current = event.detail.progress;
+      send('travel', progress.current);
+    }
+    function cover(event) {
+      setCovered(event.detail.covered);
+      if (event.detail.covered) send('release');
+    }
+    preload.observe(node);
+    visibility.observe(node);
+    node.addEventListener('li-scene-travel', travel);
+    node.addEventListener('li-film-cover', cover);
+    document.addEventListener('visibilitychange', updateVisibility);
+    preference.addEventListener('change', motion);
+    return () => {
+      preload.disconnect(); visibility.disconnect();
+      node.removeEventListener('li-scene-travel', travel);
+      node.removeEventListener('li-film-cover', cover);
+      document.removeEventListener('visibilitychange', updateVisibility);
+      preference.removeEventListener('change', motion);
+    };
+  }, []);
+
+  useEffect(() => { send('audio', audible); }, [audible]);
+  useEffect(() => {
+    if (interaction !== 'detail' || !visible || blocked || covered) return;
+    // The exhibition header sits outside the iframe. A wheel gesture there
+    // should also leave the visitor on the open year.
+    function keepYearOpen(event) {
+      if (event.ctrlKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    window.addEventListener('wheel', keepYearOpen, {capture:true, passive:false});
+    return () => window.removeEventListener('wheel', keepYearOpen, true);
+  }, [interaction, visible, blocked, covered]);
+  useEffect(() => {
+    function message(event) {
+      if (event.origin !== location.origin || event.source !== frame.current?.contentWindow ||
+          event.data?.source !== 'li-timeline') return;
+      const {type, value} = event.data;
+      const node = host.current;
+      if (type === 'ready') {
+        frame.current.dataset.ready = 'true';
+        send('travel', progress.current);
+        send('audio', audible);
+      } else if (type === 'wheel') {
+        // Carry wheel units and momentum into the exhibition's existing scroll handler.
+        const wheel = new WheelEvent('wheel', {...value, bubbles:true, cancelable:true});
+        if (node.dispatchEvent(wheel)) {
+          const unit = wheel.deltaMode === 1 ? 16 : wheel.deltaMode === 2 ? innerHeight : 1;
+          window.scrollBy({top:wheel.deltaY * unit, behavior:'instant'});
+        }
+      } else if (type === 'engaged') {
+        // Gestures inside an iframe do not reach the host scroll controller.
+        window.dispatchEvent(new Event('li-scroll-sync'));
+        setInteraction('wall');
+      } else if (type === 'detail') {
+        setInteraction(current => value ? 'detail' : current === 'detail' ? 'wall' : current);
+      } else if (type === 'release') {
+        setInteraction('passive');
+        if (Number.isFinite(value.progress)) {
+          node.dispatchEvent(new CustomEvent('li-scene-seek', {bubbles:true, detail:{progress:value.progress}}));
+          // A wheel may immediately follow the seek, before the native scroll event.
+          window.dispatchEvent(new Event('li-scroll-sync'));
+        }
+        if (value.focus) node.focus({preventScroll:true});
+      } else if (type === 'sound' && !blocked && visible) {
+        onSoundChange?.(value);
+      }
+    }
+    window.addEventListener('message', message);
+    return () => window.removeEventListener('message', message);
+  }, [audible, blocked, visible, onSoundChange]);
+
+  return <section ref={host} id="life-timeline" className="lt-wall li-film" tabIndex={-1}
+    aria-label={english ? 'Life timeline' : '生平时间线'}>
+    {near && <iframe key={reduced ? 'reading' : 'scene'} className="lt-frame" ref={frame}
+      title={english ? 'Li Chengsan’s interactive timeline, in Chinese' : '李承三生平时间线'}
+      src={reduced ? edition : root + 'index.html'} data-audible={!!audible}/>}
+    {interaction === 'wall' && <button type="button" className="lt-return" onClick={() => send('return')}>
+      {english ? '[ Back to the exhibition ]' : '[ 返回展览 ]'}
+    </button>}
+  </section>;
+}
+
+export default function LifeTimeline({language, reading=false, ...controls}) {
+  return reading ? <ReadingTimeline english={language === 'en'}/> : <LiveTimeline english={language === 'en'} {...controls}/>;
+}

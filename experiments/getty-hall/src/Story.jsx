@@ -1,174 +1,114 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {useEffect, useRef, useState} from 'react';
+import ExploreObject from './ExploreObject.jsx';
+import {getCollection} from './li-collection.js';
 import './story.css';
 
-const base = import.meta.env.BASE_URL;
-const shotLength = 5;
+const filmNames = {'classroom-chapter':'classroom', 'river-chapter':'river', 'campus-chapter':'campus'};
+const anchors = {'classroom-chapter':'teacher', 'river-chapter':'drawing', 'campus-chapter':'campus-story'};
+const secondsPerShot = 8;
+const formatTime = n => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2,'0');
 
-const photos = {
-  auditorium: ['Daniel Hartwig', 'Disney_Concert_Hall_(10920404614).jpg'],
-  stage: ['Ilpo’s Sojourn', 'WD_concert_hall_stage.jpg'],
-  lobby: ['Codera23', 'Walt_Disney_Concert_Hall_geometry.jpg'],
-  construction: ['Cygnusloop99', 'Disney_Concert_Hall_-_Under_Const_01_-_2001-05.jpg'],
-  skin: ['Carol M. Highsmith', 'Detail_of_the_Walt_Disney_Center_Concert_Hall_in_downtown_Los_Angeles,_California_LCCN2013631494.tif'],
-  street: ['Petr Berka', 'WaltDisneyConcertHall.jpg'],
-  organ: ['cultivar413', 'Glatter-Götz_Organ_at_the_Walt_Disney_Concert_Hall_-_Los_Angeles.jpg']
-};
-
-const stories = {
-  interior: [
-    ['auditorium', 'The balconies turn toward the players.'],
-    ['stage', 'Even the seats behind the stage face the music.'],
-    ['lobby', 'Outside the hall, timber gives way to daylight.']
-  ],
-  exterior: [
-    ['construction', 'In 2001, the curves were still bare steel.'],
-    ['skin', 'A fold in the facade catches the afternoon light.'],
-    ['street', 'From the pavement the folds become a single silhouette.']
-  ],
-  organ: [
-    ['organ', 'The organ rises above the orchestra.'],
-    ['stage', 'The pipes lean outward in a fan.'],
-    ['auditorium', 'From the balcony, the whole room frames the instrument.']
-  ]
-};
-
-function StoryPlayer({ id, active, blocked, openModel }) {
-  const shots = stories[id];
-  const media = useRef(null);
-  const pendingSeek = useRef(null);
-  const motion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)'));
-  const [enabled, setEnabled] = useState(false);
-  const [wantsPlay, setWantsPlay] = useState(() => !motion.current.matches);
-  const [playing, setPlaying] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [time, setTime] = useState(0);
-  const [visibleTab, setVisibleTab] = useState(!document.hidden);
-  const duration = shots.length * shotLength;
-  const index = Math.min(shots.length - 1, Math.floor(time / shotLength));
-  const [photo, caption] = shots[index];
-  const [creator, source] = photos[photo];
-
+export default function Story({chapter, language, sound, blocked, onOpen}) {
+  const en = language === 'en';
+  const items = getCollection(language);
+  const host = useRef(null), video = useRef(null), exploreButton = useRef(null);
+  const [active,setActive] = useState(false), [loaded,setLoaded] = useState(false);
+  const [model,setModel] = useState(false), [transcript,setTranscript] = useState(false);
+  const [covered,setCovered] = useState(false);
+  const [wantsPlay,setWantsPlay] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [playing,setPlaying] = useState(false), [hidden,setHidden] = useState(document.hidden);
+  const [time,setTime] = useState(0), [failed,setFailed] = useState(false);
+  const queuedTime = useRef(null);
+  const duration = chapter.stops.length * secondsPerShot;
+  const selected = Math.min(chapter.stops.length-1,Math.floor(time/secondsPerShot));
+  const shot = chapter.stops[selected];
+  const art = items.find(item => item.id === shot.item);
+  const first = items.find(item => item.id === chapter.stops[0].item);
+  const base = import.meta.env.BASE_URL;
   useEffect(() => {
-    if (active) setEnabled(true);
-  }, [active]);
-
-  useEffect(() => {
-    const query = motion.current;
-    function visibilityChanged() { setVisibleTab(!document.hidden); }
-    function preferenceChanged() { if (query.matches) setWantsPlay(false); }
-    document.addEventListener('visibilitychange', visibilityChanged);
-    query.addEventListener('change', preferenceChanged);
+    const node = host.current;
+    const visible = new IntersectionObserver(([entry])=>setActive(entry.isIntersecting && entry.intersectionRatio >= .35),{threshold:[0,.35,.65,1]});
+    const preload = new IntersectionObserver(([entry])=>{if(entry.isIntersecting){setLoaded(true);preload.disconnect();}},{rootMargin:'40% 0px'});
+    const visibility = () => setHidden(document.hidden);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const preference = () => { if(motion.matches) setWantsPlay(false); };
+    const onCover = event => setCovered(event.detail.covered);
+    const resume = () => {setCovered(false);setWantsPlay(true);if(video.current?.ended)video.current.currentTime=0;};
+    node.addEventListener('li-film-cover',onCover);
+    node.addEventListener('li-resume-film',resume);
+    visible.observe(node); preload.observe(node);
+    document.addEventListener('visibilitychange',visibility);
+    motion.addEventListener('change',preference);
     return () => {
-      document.removeEventListener('visibilitychange', visibilityChanged);
-      query.removeEventListener('change', preferenceChanged);
+      visible.disconnect();preload.disconnect();
+      node.removeEventListener('li-film-cover',onCover);
+      node.removeEventListener('li-resume-film',resume);
+      document.removeEventListener('visibilitychange',visibility);
+      motion.removeEventListener('change',preference);
     };
-  }, []);
-
+  },[]);
+  const canPlay = active && !covered && !blocked && !model && !transcript && !hidden;
   useEffect(() => {
-    const player = media.current;
-    if (!player || !enabled) return;
-    if (!active || blocked || !visibleTab || !wantsPlay || failed) {
-      player.pause();
-      return;
-    }
-    let current = true;
-    player.play().catch(error => {
-      if (current && error.name !== 'AbortError') setWantsPlay(false);
-    });
-    return () => { current = false; };
-  }, [active, blocked, enabled, failed, visibleTab, wantsPlay]);
+    const media=video.current;
+    if(!media || !loaded || failed) return;
+    if(!canPlay || !wantsPlay){media.pause();return;}
+    let valid=true;
+    media.play().catch(err=>{if(valid && err.name!=='AbortError')setWantsPlay(false);});
+    return ()=>{valid=false;};
+  },[canPlay,wantsPlay,loaded,failed]);
 
-  function seekTo(seconds) {
-    const player = media.current;
-    setTime(seconds);
-    if (!player || failed) return;
-    if (player.readyState >= 1) player.currentTime = seconds;
-    else {
-      pendingSeek.current = seconds;
-      player.preload = 'auto';
-      setEnabled(true);
-      player.load();
-    }
+  function seek(value) {
+    const t=Math.max(0,Math.min(value,duration));
+    setTime(t);
+    if(failed)return;
+    if(video.current?.readyState>=1) video.current.currentTime=t;
+    else {queuedTime.current=t;setLoaded(true);}
   }
-
-  function applyQueuedSeek() {
-    if (pendingSeek.current === null) return;
-    media.current.currentTime = pendingSeek.current;
-    pendingSeek.current = null;
+  function closeModel() {
+    setModel(false);
+    requestAnimationFrame(()=>exploreButton.current?.focus({preventScroll:true}));
   }
-
-  function togglePlay() {
-    const player = media.current;
-    if (!player || failed) return;
-    if (playing) {
-      player.pause();
-      setWantsPlay(false);
-    } else {
-      if (player.ended || time >= duration - .01) seekTo(0);
-      setEnabled(true);
-      setWantsPlay(true);
-      // Play in the click event as well, so Safari can use the user gesture.
-      player.play().catch(error => {
-        if (error.name !== 'AbortError') setWantsPlay(false);
-      });
-    }
-  }
-
-  function ended() {
-    setPlaying(false);
-    setWantsPlay(false);
-    setTime(duration);
-  }
-
-  const poster = failed || !ready ? photo : shots[0][0];
-
-  return (
-    <section className="hall-film" aria-label={`${id} photographic story`}>
-      <img className="hall-film__poster" src={`${base}photos/${poster}.jpg`} alt="" loading="lazy" />
-      <video
-        aria-hidden="true" className={'hall-film__video' + (ready && !failed ? ' is-ready' : '')}
-        ref={media} src={enabled ? `${base}media/${id}.mp4` : undefined}
-        muted playsInline preload="none" disablePictureInPicture
-        onLoadedMetadata={applyQueuedSeek} onLoadedData={() => setReady(true)}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-        onTimeUpdate={event => { if (pendingSeek.current === null) setTime(event.currentTarget.currentTime); }}
-        onEnded={ended}
-        onError={() => { setFailed(true); setWantsPlay(false); setPlaying(false); }}
-      />
-      <div className="hall-film__shade" aria-hidden="true" />
-      <div className="hall-film__footer">
-        <div className="hall-film__copy">
-          <a className="hall-film__byline"
-            href={'https://commons.wikimedia.org/wiki/File:' + encodeURI(source)}
-            target="_blank" rel="noreferrer">Photography · {creator}</a>
-          <p className="hall-film__caption">{caption}</p>
-        </div>
-        <div className="hall-film__transport" role="group" aria-label="Story playback">
-          {!failed && <button className="hall-film__toggle" type="button" onClick={togglePlay}
-            aria-label={playing ? 'Pause film' : 'Play film'} title={playing ? 'Pause film' : 'Play film'}>
-            <span data-playing={playing} aria-hidden="true" />
-          </button>}
-          <div className="hall-film__segments">
-            {shots.map(([key, label], i) => {
-              const progress = Math.max(0, Math.min(1, time / shotLength - i));
-              return <button type="button" key={key} onClick={() => seekTo(i * shotLength)}
-                aria-label={`View shot ${i + 1}: ${label}`}
-                aria-current={i === index ? 'step' : undefined}
-                className="hall-film__segment">
-                <span><i style={{ transform: `scaleX(${progress})` }} /></span>
-              </button>;
-            })}
+  const playLabel=playing?(en?'Pause':'暂停'):(en?'Play':'播放');
+  return <section ref={host} id={anchors[chapter.id]} className="li-film" data-header-tone="dark" aria-label={en?'Chapter film':'章节影像'}>
+    <div className="li-film-player" hidden={model}>
+      {failed ? <img className="li-film-image" alt={art?.alt} src={base+'li/'+art.file}/> :
+        <video className="li-film-video" ref={video} playsInline muted={!sound} preload="metadata" disablePictureInPicture
+          poster={base+'li/'+first.file} src={loaded?base+'film/'+filmNames[chapter.id]+'.mp4':undefined}
+          aria-label={chapter.title}
+          onLoadedMetadata={()=>{if(queuedTime.current!==null){video.current.currentTime=queuedTime.current;queuedTime.current=null;}}}
+          onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onPlay={()=>setPlaying(true)}
+          onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);setWantsPlay(false);}}
+          onError={()=>{setFailed(true);setPlaying(false);}}/>}
+      <div className="li-film-controls">
+        <div className="li-film-caption"><button type="button" onClick={()=>onOpen(art.id)} aria-label={(en?'Open object: ':'查看展品：')+art.title}>{art.title}</button><p>{shot.caption}</p></div>
+        <div className="li-film-transport" aria-label={en?'Film controls':'播放控制'}>
+          {!failed && <button type="button" className="li-film-play" aria-label={playLabel} onClick={()=>{
+            if(!playing && time>=duration-.15) seek(0);
+            if(playing){video.current.pause();setWantsPlay(false);}
+            else {setWantsPlay(true);if(canPlay)video.current.play().catch(()=>setWantsPlay(false));}
+          }}>{playing?'Ⅱ':'▶'}</button>}
+          <div className="li-film-timeline">
+            <div className="li-film-cues">{chapter.stops.map((stop,i)=><button key={stop.item} type="button" aria-current={i===selected?'step':undefined}
+              aria-label={(en?'Go to shot ':'跳到镜头 ')+(i+1)+' · '+stop.caption} onClick={()=>seek(i*secondsPerShot)}>{String(i+1).padStart(2,'0')}</button>)}</div>
+            {!failed && <input aria-label={en?'Seek film':'影像进度'} type="range" min="0" max={duration} step=".1" value={time} onChange={e=>seek(Number(e.target.value))}/>}
+            <small>{formatTime(time)} / {formatTime(duration)}</small>
           </div>
         </div>
-        <button type="button" className="hall-film__model" onClick={openModel}>[Explore the model]</button>
+        <div className="li-film-actions"><button type="button" onClick={()=>setTranscript(true)}>{en?'[Transcript]':'[影像文字]'}</button>
+          <button ref={exploreButton} type="button" onClick={()=>setModel(true)}>{en?'[Explore the model]':'[探索模型]'}</button></div>
       </div>
-    </section>
-  );
+      {transcript && <FilmTranscript chapter={chapter} language={language} onClose={()=>setTranscript(false)} onSeek={i=>{seek(i*secondsPerShot);setTranscript(false);}}/>}
+    </div>
+    {model && <ExploreObject chapterId={chapter.id} language={language} onOpen={onOpen} onClose={closeModel}/>}
+  </section>;
 }
 
-export function Story({ chapter, active, blocked, openModel }) {
-  return <StoryPlayer key={chapter.id} id={chapter.id} active={active} blocked={blocked} openModel={openModel} />;
+function FilmTranscript({chapter,language,onClose,onSeek}) {
+  const ref=useRef(null),en=language==='en';
+  useEffect(()=>{const d=ref.current;d.showModal();return ()=>d.close();},[]);
+  return <dialog className="li-film-script" ref={ref} aria-label={en?'Film transcript':'影像文字'} onCancel={e=>{e.preventDefault();onClose();}}>
+    <button className="li-script-close" onClick={onClose} autoFocus>{en?'[Close]':'[关闭]'}</button>
+    <h2>{chapter.title}</h2><p>{en?'Film transcript':'影像文字'}</p>
+    <ol>{chapter.stops.map((s,i)=><li key={s.item}><button onClick={()=>onSeek(i)}><time>{formatTime(i*secondsPerShot)}</time><span>{s.caption}</span></button></li>)}</ol>
+  </dialog>;
 }
-
-export default Story;

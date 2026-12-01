@@ -1,0 +1,313 @@
+[
+  {
+    "id": "stille",
+    "name": "汉斯·施蒂勒",
+    "category": "people",
+    "relation": "导师",
+    "relationSummary": "汉斯·施蒂勒是李承三的老师，在柏林大学指导他研究大地构造。",
+    "date": "1931 年 8 月 — 1936 年",
+    "media": {
+      "caption": "汉斯·施蒂勒，1934年",
+      "credit": "Lotze F. / Wikimedia Commons",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:1941-StilleH.jpg",
+      "license": "Public Domain Mark 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "file": "stille.jpg"
+    }
+  },
+  {
+    "id": "chang-longqing",
+    "name": "常隆庆",
+    "category": "people",
+    "relation": "合编构造图",
+    "relationSummary": "李承三和常隆庆共同主持编制四川省首幅百万分之一大地构造图。",
+    "date": "1950 — 1960"
+  },
+  {
+    "id": "wu-yansheng",
+    "name": "吴燕生",
+    "category": "people",
+    "relation": "随队考察",
+    "relationSummary": "吴燕生随李承三考察龙门山冰川遗迹，两人还合作研究四川的大地构造。",
+    "date": "1960 · 考察；1964 · 论文发表"
+  },
+  {
+    "id": "guo-lingzhi",
+    "name": "郭令智",
+    "category": "people",
+    "relation": "共研冰川",
+    "relationSummary": "郭令智和李承三一起考察西康，合写了康定、道孚的冰川地形论文。",
+    "date": "1938 — 1950；1998 · 纪念",
+    "media": {
+      "caption": "郭令智肖像",
+      "credit": "南京大学",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://www.nju.edu.cn/info/3891/405871.htm",
+      "file": "guo-lingzhi.png"
+    }
+  },
+  {
+    "id": "zhou-tingru",
+    "name": "周廷儒",
+    "category": "people",
+    "relation": "随队考察",
+    "relationSummary": "周廷儒随李承三徒步考察嘉陵江，两人合写了《离堆与离堆山考》。",
+    "date": "1940 — 1946",
+    "media": {
+      "caption": "周廷儒先生工作照",
+      "credit": "北京师范大学周廷儒院士纪念网",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://zhoutr.bnu.edu.cn/rsly/txjy/xsgzz/",
+      "file": "zhou-tingru.jpg"
+    }
+  },
+  {
+    "id": "ye-lianjun",
+    "name": "叶连俊",
+    "category": "people",
+    "relation": "铁路勘查",
+    "relationSummary": "李承三和叶连俊为叙昆铁路勘查沿线地质，共同提出选线修改意见。",
+    "date": "1940 — 1941",
+    "media": {
+      "caption": "叶连俊肖像",
+      "credit": "李四光地质科学奖基金会",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://www.lsgf.ac.cn/lsgj/ljhj/2001/rongyujiang/8104.htm",
+      "file": "ye-lianjun.jpg"
+    }
+  },
+  {
+    "id": "shi-yafeng",
+    "name": "施雅风",
+    "category": "people",
+    "relation": "获助发表",
+    "relationSummary": "李承三帮助施雅风把《川西地理考察记》发表在《地理》杂志上。",
+    "date": "1945 — 1946；1998 · 纪念",
+    "media": {
+      "caption": "施雅风肖像",
+      "credit": "中国科学院学部与院士",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://casad.cas.cn/ysxx2022/ygys/200906/t20090624_1804321.html",
+      "file": "shi-yafeng.jpg"
+    }
+  },
+  {
+    "id": "xu-kaili",
+    "name": "徐开礼",
+    "category": "people",
+    "relation": "获荐主编",
+    "relationSummary": "李承三推荐徐开礼担任构造地质教材主编，并指导他编写教材。",
+    "date": "1959 — 1961"
+  },
+  {
+    "id": "henan",
+    "name": "河南大学",
+    "category": "institutions",
+    "relation": "本科毕业",
+    "relationSummary": "李承三毕业于河南大学地质系，获得理学士学位。",
+    "date": "1927 — 1928",
+    "media": {
+      "caption": "河南大学旧校门，1936年以前沿用中州大学时期的建筑",
+      "credit": "河南大学离退休工作处；刘波《校门：见证百年变迁》所载校史照片",
+      "fit": "xMidYMid slice",
+      "sourceUrl": "https://ganbu.henu.edu.cn/info/1036/4225.htm",
+      "file": "henan-gate.webp"
+    }
+  },
+  {
+    "id": "berlin",
+    "name": "柏林大学",
+    "category": "institutions",
+    "relation": "获博士学位",
+    "relationSummary": "李承三在柏林大学研究大地构造，1936年获得博士学位。",
+    "date": "1931 年 8 月 — 1936 年 7 月",
+    "media": {
+      "caption": "柏林大学主楼旧影，1938年；今柏林洪堡大学",
+      "credit": "Bundesarchiv, Bild 146-2006-0130 / Hagemann, Otto / CC-BY-SA 3.0",
+      "fit": "xMidYMax slice",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bundesarchiv_Bild_146-2006-0130,_Berlin,_Humboldt_Universit%C3%A4t.jpg",
+      "license": "CC BY-SA 3.0 DE",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/de/",
+      "file": "berlin-1938.jpg"
+    }
+  },
+  {
+    "id": "chongqing",
+    "name": "重庆大学",
+    "category": "institutions",
+    "relation": "任系主任",
+    "relationSummary": "李承三曾任重庆大学地质系主任，与系里教师一起创办石油地质专业。",
+    "date": "1946 — 1956",
+    "media": {
+      "caption": "重庆大学大校门旧影，1933年",
+      "credit": "国立重庆大学旧影，摄影者不详；Wikimedia Commons",
+      "fit": "xMidYMid meet",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E9%87%8D%E5%BA%86%E5%A4%A7%E5%AD%A6%E5%A4%A7%E6%A0%A1%E9%97%A8.png",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "file": "chongqing-1933.webp"
+    }
+  },
+  {
+    "id": "chengdu",
+    "name": "成都地质勘探学院",
+    "category": "institutions",
+    "relation": "任教务长",
+    "relationSummary": "李承三是成都地质勘探学院首批教授之一，兼任教务长。",
+    "date": "1956 — 1967",
+    "media": {
+      "caption": "成都地质勘探学院校门旧貌；成都理工大学档案馆藏图",
+      "credit": "成都理工大学档案馆；《成都理工大学更名往事》转载图片",
+      "fit": "xMinYMid slice",
+      "sourceUrl": "https://www.sohu.com/a/792797255_121117463",
+      "file": "chengdu-gate.webp"
+    }
+  },
+  {
+    "id": "jialing",
+    "name": "嘉陵江流域考察",
+    "category": "research",
+    "relation": "带队考察",
+    "relationSummary": "李承三带队沿嘉陵江徒步调查，记录河曲和河流阶地。",
+    "date": "1940 — 1941 · 考察；1946 · 报告出版",
+    "media": {
+      "caption": "嘉陵江地形图集第24号图 · 剑门关（1940年底）",
+      "credit": "李承三绘；中国地质调查局公开展示",
+      "fit": "xMidYMid slice",
+      "sourceUrl": "https://www.cgs.gov.cn/ywdt/ddyw/201608/t20160823_817166.html",
+      "file": "jialing-sketch.jpg"
+    }
+  },
+  {
+    "id": "longmen",
+    "name": "龙门山冰川考察",
+    "category": "research",
+    "relation": "带队考察",
+    "relationSummary": "李承三带领三位教师和八名学生，考察龙门山南段的冰川遗迹。",
+    "date": "1960 · 考察；1964 · 论文发表"
+  },
+  {
+    "id": "sichuan-map",
+    "name": "四川大地构造图",
+    "category": "works",
+    "relation": "主持编图",
+    "relationSummary": "四川省首幅百万分之一大地构造图由李承三和常隆庆共同主持编制。",
+    "date": "1959 · 编图；1960 · 说明书摘要发表",
+    "media": {
+      "caption": "《四川省大地构造轮廓》说明书首页",
+      "credit": "成都理工大学学报",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://xbzrkx.cdut.edu.cn/cn/article/pdf/preview/4b1124b2-631d-419d-aeaa-4479ef67115b.pdf",
+      "file": "sichuan-tectonic-paper.jpg"
+    }
+  },
+  {
+    "id": "tectonics-textbook",
+    "name": "《构造地质学及地质制图学》",
+    "category": "works",
+    "relation": "教材编写",
+    "relationSummary": "李承三撰写同名著作，后来推荐徐开礼主编全国统编教材，并指导编写。",
+    "date": "1958 — 1961"
+  },
+  {
+    "id": "arnold-heim",
+    "name": "阿诺德·海姆",
+    "category": "people",
+    "relation": "考察领队",
+    "relationSummary": "阿诺德·海姆带队，李承三随队考察贡嘎山的地貌和冰川。",
+    "date": "1930 — 1931",
+    "media": {
+      "caption": "Arnold Heim · 历史肖像",
+      "credit": "ETH Library / E-Pics Image Archive Online",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://library.ethz.ch/en/collections-and-archives/short-portraits/arnold-heim--1882-1965-.html",
+      "file": "arnold-heim.jpg"
+    }
+  },
+  {
+    "id": "yuan-jianqi",
+    "name": "袁见齐",
+    "category": "people",
+    "relation": "合作查矿",
+    "relationSummary": "袁见齐和李承三一起调查西康矿产，合写了关于道孚菜子沟铁矿的报告。",
+    "date": "1938 — 1941",
+    "media": {
+      "caption": "袁见齐 · 历史照片",
+      "credit": "上海交通大学校史博物馆",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://museum.sjtu.edu.cn/info/1085/1423.htm",
+      "file": "yuan-jianqi.jpg"
+    }
+  },
+  {
+    "id": "li-siguang",
+    "name": "李四光",
+    "category": "people",
+    "relation": "考察组长",
+    "relationSummary": "李四光任冰川遗迹研究联络组组长，李承三负责西南地区的工作。",
+    "date": "1957 — 1961",
+    "media": {
+      "caption": "李四光 · 历史肖像",
+      "credit": "中国科学院水生生物研究所",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://ihb.cas.cn/sq90/Homeland/syfc/202006/t20200629_5613059.html",
+      "file": "li-siguang.jpg"
+    }
+  },
+  {
+    "id": "li-yongzhao",
+    "name": "李永昭",
+    "category": "people",
+    "relation": "随队考察",
+    "relationSummary": "李永昭随李承三考察龙门山冰川遗迹，后来与他合写了考察论文。",
+    "date": "1960 · 考察；1964 · 合作发表"
+  },
+  {
+    "id": "lu-dengshi",
+    "name": "卢登仕",
+    "category": "people",
+    "relation": "合写论文",
+    "relationSummary": "卢登仕参加了李承三带领的龙门山考察队，也是冰川遗迹论文的合作者。",
+    "date": "1960 · 考察；1964 · 合作发表"
+  },
+  {
+    "id": "central-university",
+    "name": "中央大学",
+    "category": "institutions",
+    "relation": "任教授",
+    "relationSummary": "李承三在中央大学任教授，给农业化学系学生讲授普通地质学。",
+    "date": "1936 — 1940",
+    "media": {
+      "caption": "国立中央大学大礼堂，约1930年代；南京四牌楼旧址",
+      "credit": "历史明信片／东南大学校史馆；摄影者不详；Wikimedia Commons",
+      "fit": "xMidYMin slice",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Zhongyang_Daxue_Dalitang_(Nanjing,_1930s).jpg",
+      "license": "Public domain (PD-China, as marked on Commons)",
+      "file": "central-1930s.jpg"
+    }
+  },
+  {
+    "id": "geography-institute",
+    "name": "中国地理研究所",
+    "category": "institutions",
+    "relation": "代理所长",
+    "relationSummary": "李承三在中国地理研究所主持自然地理组工作，后来代理所长。",
+    "date": "1940 — 1946",
+    "media": {
+      "caption": "中国地理研究所所址，重庆蔡家湾邓家大院，1943年",
+      "credit": "中国科学院南京地理与湖泊研究所，建所80周年历史照片",
+      "fit": "xMidYMid slice",
+      "sourceUrl": "http://www.niglas.ac.cn/zt_165997/80y/dhyx/szsm/",
+      "file": "geography-site-1943.jpg"
+    }
+  },
+  {
+    "id": "petroleum-geology",
+    "name": "石油地质专业",
+    "category": "works",
+    "relation": "共同创办",
+    "relationSummary": "李承三与重庆大学地质系同事共同创办了中国第一个石油地质专业。",
+    "date": "1950 — 1954"
+  }
+]

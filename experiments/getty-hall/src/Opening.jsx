@@ -1,140 +1,81 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {drawTitle} from './lettering.js';
-import {photo} from './chapters.js';
+import React, {useId, useLayoutEffect, useRef} from 'react';
+import {dateWidths, latinWidths, mountCoverMotion, nameFont, nameStroke, nameWidths} from './cover-lettering.js';
+import './opening-li.css';
 
-const clamp = n => Math.max(0, Math.min(1, n));
-export const limitedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const alphabet = new URL('../public/type/display-caps.svg', import.meta.url).href;
+const river = import.meta.env.BASE_URL + 'li/jialing-1946.png';
 
-// Coalesce native scrolling and resizing into one layout read per painted frame.
-export function useScene(ref, render) {
-  useEffect(() => {
-    const host = ref.current;
-    if (!host) return;
-    let frame = 0;
-    let nearby = true;
-    let lastProgress = -1;
-    const update = () => {
-      frame = 0;
-      const {top, height} = host.getBoundingClientRect();
-      const progress = clamp(-top / Math.max(1, height - innerHeight));
-      if (progress !== lastProgress) {
-        lastProgress = progress;
-        render(progress);
-      }
-    };
-    const queue = () => { if (nearby && !frame) frame = requestAnimationFrame(update); };
-    const observer = new IntersectionObserver(([entry]) => {
-      nearby = entry.isIntersecting;
-      if (nearby) queue();
-    }, {rootMargin: '100% 0px'});
-    observer.observe(host);
-    window.addEventListener('scroll', queue, {passive:true});
-    window.addEventListener('resize', queue);
-    update();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener('scroll', queue);
-      window.removeEventListener('resize', queue);
-    };
-  }, [ref, render]);
+// Trace along the successive terrace levels of the original drawing.
+const terraces = [
+  'M-110 335 Q110 380 255 329 T526 340 Q612 253 695 304 T970 278 Q1080 243 1380 240',
+  'M-110 228 Q120 255 258 217 T530 219 Q668 180 790 217 T1030 190 Q1220 161 1380 165',
+  'M-110 432 Q108 473 251 427 T521 442 Q650 390 776 406 T999 368 Q1120 340 1380 351',
+  'M-110 109 Q140 128 290 114 T573 120 Q745 85 913 102 T1380 81',
+  'M-110 554 Q120 565 300 539 T574 546 Q735 490 875 507 T1135 455 Q1285 437 1380 465',
+];
+
+function RiverDrawing({sketch}) {
+  const mask = 'opening-terraces-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  return <div className="li-intro-ink" aria-hidden="true">
+    {sketch ? <svg viewBox="0 0 1269 604" width="1269" height="604" focusable="false">
+      <defs><mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="1269" height="604">
+        {terraces.map(d => <path key={d} d={d} stroke="white" strokeWidth="190"
+          strokeLinecap="round" fill="none"/>)}
+      </mask></defs>
+      <image href={river} width="1269" height="604"/>
+    </svg> : <img src={river} alt="" width="1269" height="604"/>}
+  </div>;
 }
 
-export function Title({rows, className = ''}) {
-  const host = useRef(null);
-  const label = rows.join('|');
-  useEffect(() => { drawTitle(host.current, label.split('|')); }, [label]);
-  return <div className={'type-art ' + className} ref={host}/>;
+function TitleLine({value, widths}) {
+  return <span className="li-intro-line" aria-hidden="true">
+    {Array.from(value, (character, i) => {
+      const cjk = /[李承三]/.test(character);
+      return <svg key={i} className="li-intro-letter" viewBox={cjk ? '-3 -86 106 96' : '0 0 100 100'}
+        preserveAspectRatio="none" aria-hidden="true" focusable="false" style={{flexGrow:widths[i]}}>
+        {cjk ? <text x="0" y="0" style={{font:nameFont}} stroke="currentColor"
+          strokeWidth={nameStroke} strokeLinejoin="round" paintOrder="stroke fill">{character}</text> :
+          character === '—' ? <rect x="0" y="44" width="100" height="12" rx="1"/> :
+          character !== ' ' && <use href={alphabet + '#g' + character} width="100" height="100"/>}
+      </svg>;
+    })}
+  </span>;
 }
 
-export function Opening({onEnter, entered}) {
-  const scene = useRef(null), panel = useRef(null), type = useRef(null), write = useRef(null);
-  const pointer = useRef(.5), progress = useRef(0), word = useRef(null);
-  const [drawing, setDrawing] = useState(null);
-  const update = React.useCallback(p => {
-    progress.current = p;
-    panel.current.style.setProperty('--travel', String(p));
-    write.current?.(p, pointer.current);
-  }, []);
-  useScene(scene, update);
-  useEffect(() => {
-    write.current = drawTitle(type.current, ['SCULPTING', 'HARMONY'], {mode:'opening'});
-    write.current(progress.current, pointer.current);
-    const ctl = new AbortController();
-    fetch(import.meta.env.BASE_URL + 'art/hall-lines.json', {signal:ctl.signal})
-      .then(response=>response.json()).then(setDrawing).catch(()=>{});
-    return () => ctl.abort();
-  }, []);
-  useEffect(() => {
-    const element = panel.current;
-    let frame = 0, timer;
-    const words = ['A curve catches the light.', 'A room gathers around sound.', 'Six thousand pipes rise above the stage.'];
-    function motion(e) {
-      if (!entered || limitedMotion() || progress.current > .9) return;
-      pointer.current = e.clientX / element.clientWidth;
-      const label = word.current;
-      label.style.left = Math.min(element.clientWidth - 245, Math.max(12, e.clientX + 17)) + 'px';
-      label.style.top = Math.max(55, e.clientY - 25) + 'px';
-      label.textContent = words[Math.min(2, Math.floor(pointer.current * 3))];
-      label.classList.add('visible');
-      clearTimeout(timer);
-      timer = setTimeout(()=>label.classList.remove('visible'), 640);
-      if (!frame) frame = requestAnimationFrame(()=>{frame=0; write.current?.(progress.current, pointer.current);});
-    }
-    element.addEventListener('pointermove', motion, {passive:true});
-    return () => {element.removeEventListener('pointermove',motion);clearTimeout(timer);cancelAnimationFrame(frame);};
-  }, [entered]);
-  return <section className={'opening' + (entered ? ' entered':'')} id="opening" ref={scene} aria-label="Introduction">
-    <div className="opening-panel" ref={panel} onClick={e=>{if(!entered && !e.target.closest('button'))onEnter(true);}}>
-      {drawing && <svg className="hall-ink" viewBox={drawing.viewBox} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        {drawing.paths.map((d,i)=><path key={i} d={d} pathLength="1" style={{'--delay':(Math.min(i,48)*.021)+'s','--weight':(i<14?2.1:i%4===0?1.55:1.05)}}/>)}
-      </svg>}
-      <h1 className="opening-letters" ref={type} aria-label="Sculpting Harmony"/>
-      <p className="opening-deck">How a room for music took shape in Los Angeles.</p>
-      <span className="pointer-word" ref={word} aria-hidden="true"/>
-      {!entered && <div className="sound-gate">
-        <button onClick={()=>onEnter(true)} className="enter-primary">[ Click to enter with sound ]</button>
-        <p>A study of Frank Gehry’s Walt Disney Concert Hall.</p>
-        <button className="quiet-entry" onClick={()=>onEnter(false)}>Continue without sound</button>
-      </div>}
+export default function Opening({language,reading}) {
+  const ref = useRef(null), en = language === 'en';
+  useLayoutEffect(() => {
+    const node = ref.current;
+    let mounted = true;
+    // Fit the visible ink rather than the font's line box to preserve the poster edges.
+    const fitName = () => {
+      if (!mounted || en) return;
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return;
+      ctx.font = nameFont;
+      node.querySelectorAll('.li-intro-letter text').forEach(text => {
+        const m = ctx.measureText(text.textContent);
+        if (!m.actualBoundingBoxAscent) return;
+        const edge = nameStroke / 2;
+        text.parentElement.setAttribute('viewBox', [
+          -m.actualBoundingBoxLeft - edge, -m.actualBoundingBoxAscent - edge,
+          m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 2 * edge,
+          m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + 2 * edge,
+        ].join(' '));
+      });
+    };
+    fitName();
+    document.fonts?.ready.then(fitName);
+    const dispose = mountCoverMotion(node, {reading});
+    return () => {mounted = false; dispose();};
+  }, [en,reading]);
+  return <section className={'li-full-cover'+(reading?' cover-flat':'')} id="opening" ref={ref} aria-labelledby="li-intro-name">
+    <div className="li-intro-cover">
+      <RiverDrawing sketch={!en}/>
+      <h1 id="li-intro-name" className="li-intro-type" aria-label={(en?'Li Chengsan':'李承三')+'，1899—1967'}>
+        <TitleLine value={en?'LI CHENGSAN':'李承三'} widths={en?latinWidths:nameWidths}/>
+        <TitleLine value="1899—1967" widths={dateWidths}/>
+      </h1>
     </div>
   </section>;
-}
-
-const captions = [
-  'On Grand Avenue, steel catches the changing light of Los Angeles.',
-  'Inside those folds is a room built around the orchestra.',
-  'Follow the hall from the seats to the skin, then up to the organ.',
-];
-// The prologue is encoded at 24 fps. Seek once per distinct source frame.
-const prologueFps = 24;
-export function Prologue() {
-  const scene=useRef(null), frame=useRef(null), video=useRef(null), target=useRef(0);
-  const [ready,setReady]=useState(false);
-  function sync() {
-    const v=video.current;
-    if (!v || !Number.isFinite(v.duration) || v.seeking || limitedMotion()) return;
-    const lastFrame = Math.max(0, Math.round(v.duration * prologueFps) - 1);
-    const frameIndex = Math.round(target.current * lastFrame);
-    if (Math.floor(v.currentTime * prologueFps) !== frameIndex) {
-      v.currentTime = (frameIndex + .05) / prologueFps;
-    }
-  }
-  const render=React.useCallback(p=>{
-    target.current=p;
-    if (frame.current) {
-      frame.current.querySelectorAll('.prologue-caption').forEach((el,i)=>{
-        const local=p*3-i;
-        const opacity=clamp(local*9+.1)*clamp((1-local)*9);
-        el.style.opacity=String(opacity);
-      });
-    }
-    sync();
-  },[]);
-  useScene(scene,render);
-  return <section className="prologue" ref={scene} aria-label="The concert hall on Grand Avenue"><div className="prologue-frame" ref={frame}>
-    <img src={photo('district')} alt="Walt Disney Concert Hall in downtown Los Angeles" />
-    <video className={ready?'ready':''} ref={video} muted playsInline preload="metadata" onLoadedData={()=>{setReady(true);sync();}} onSeeked={sync} aria-hidden="true" src={import.meta.env.BASE_URL+'media/prologue.mp4'}/>
-    {captions.map((c,i)=><p key={c} className={'prologue-caption pos-'+i}>{c}</p>)}
-  </div></section>;
 }

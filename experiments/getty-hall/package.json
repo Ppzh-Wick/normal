@@ -10,11 +10,11 @@
     "test:sites": "node --test tests/sites-worker.test.mjs"
   },
   "dependencies": {
+    "@studio-freight/lenis": "1.0.19",
     "@vitejs/plugin-react": "5.0.4",
-    "vite": "6.4.2",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "three": "0.180.0"
-  },
-  "devDependencies": {}
+    "three": "0.180.0",
+    "vite": "6.4.2"
+  }
 }

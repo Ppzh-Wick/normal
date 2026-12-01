@@ -1,0 +1,20 @@
+.lt-wall {
+  --lt-header: clamp(46px, 7.5svh, 62px);
+  position:relative; isolation:isolate; width:100%; height:100vh; height:100svh;
+  color:#fff; background:#080a0f; overflow:hidden;
+}
+.lt-frame {
+  display:block; position:absolute; inset:var(--lt-header) 0 0; margin:0; border:0;
+  width:100%; height:calc(100% - var(--lt-header)); background:#080a0f;
+}
+.lt-return {
+  position:absolute; right:clamp(16px,2.1vw,40px); bottom:clamp(12px,2svh,24px);
+  background:#101218e8; color:#fff; padding:.48em .76em;
+  font:500 clamp(13px,1.05vw,18px)/1.5 var(--ex-sans,sans-serif);
+}
+.lt-reading {background:#11151b; color:#f1eee7; padding:clamp(32px,6vw,96px);}
+.lt-reading details {max-width:58rem; margin:auto;}
+.lt-reading summary {font-size:clamp(24px,2.6vw,48px); cursor:pointer;}
+.lt-reading article {padding:1.7em 0; border-bottom:1px solid #777;}
+.lt-reading h3 {font-size:1.3em; margin:0 0 .45em;}
+.lt-reading p {font-size:1.15em; max-width:37em; margin:0; line-height:1.75;}
