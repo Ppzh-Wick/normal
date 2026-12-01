@@ -34,7 +34,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
   useLayoutEffect(() => {
     if (staticView) return;
     const section = track.current, stage = frame.current, video = media.current;
-    if (desktopFrames) return followNativePaper(section, stage, detailCanvas.current);
+    if (desktopFrames) return followNativePaper(section, stage, detailCanvas.current, video);
     const frames = createPaperFrames(canvas.current, detailCanvas.current, queue);
     let nearby = false, requested = false, videoFailed = false;
     let request = 0, submitted = -1;
@@ -188,10 +188,8 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
       <figure className="pl-model" role="img" aria-label={en?'Coloured sheets settle one by one. At the edge of the stack their thin lines trace the shape of sedimentary beds.':'彩纸逐张落下。镜头贴近时，叠起的纸边勾勒出岩层般的纹路。'}>
         <img className="pl-still" src={desktopFrames ? paperDetailURL(0) : mediaRoot + poster + '.webp'} srcSet={desktopFrames ? undefined : posterSources(poster)} sizes="100vw" alt="" decoding="async" loading="lazy" onError={useDefaultPoster}/>
         {!staticView && <>
-          {!desktopFrames && <>
-            <video ref={media} aria-hidden="true" muted playsInline preload="none" disablePictureInPicture/>
-            <canvas className="pl-motion" ref={canvas} width={1280} height={720} aria-hidden="true"/>
-          </>}
+          <video ref={media} aria-hidden="true" muted playsInline preload="none" disablePictureInPicture/>
+          {!desktopFrames && <canvas className="pl-motion" ref={canvas} width={1280} height={720} aria-hidden="true"/>}
           <canvas className="pl-detail" ref={detailCanvas} width={1} height={1} aria-hidden="true"/>
           <img className="pl-end" src={desktopFrames ? paperDetailURL(272) : mediaRoot + 'classroom-section.webp'} srcSet={desktopFrames ? undefined : posterSources('classroom-section')} sizes="100vw" alt="" decoding="async" loading="lazy" onError={useDefaultPoster}/>
         </>}

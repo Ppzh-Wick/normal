@@ -1,155 +1,141 @@
-import {createPaperPacks} from './paper-jpeg-packs.js';
-import {lastPaperSample, paperDetailURL} from './paper-detail.js';
+import {createPaperAvcFrames} from './paper-avc-frames.js';
+import {createPaperJpegFrames} from './paper-native-fallback.js';
+import {lastPaperSample} from './paper-detail.js';
 
-function closeImage(image) {
-  if (image.close) image.close();
-  else image.removeAttribute('src');
-}
+const filmURL = import.meta.env.BASE_URL + 'li-paper/classroom-scrub-4k.mp4';
+const samplesPerSecond = 48;
 
-async function decode(index, jpeg, bitmap) {
-  if (jpeg && typeof createImageBitmap === 'function') {
-    try {return await createImageBitmap(jpeg);} catch { /* Use the image decoder below. */ }
-  }
-  const url = jpeg ? URL.createObjectURL(jpeg) : paperDetailURL(index);
-  const image = new Image();
-  image.decoding = 'async';
-  try {
-    await new Promise((resolve,reject) => {
-      image.onload = resolve;
-      image.onerror = reject;
-      image.src = url;
-    });
-    try {await image.decode();} catch { /* A loaded WebKit image may still be drawable. */ }
-    return bitmap ? await createImageBitmap(image) : image;
-  } finally {
-    image.onload = image.onerror = null;
-    if (jpeg) URL.revokeObjectURL(url);
-  }
-}
-
-export function followNativePaper(section, stage, canvas) {
-  const bitmap = typeof createImageBitmap === 'function' && canvas.getContext('bitmaprenderer');
-  const context = bitmap || canvas.getContext('2d',{alpha:false});
+export function followNativePaper(section, stage, canvas, video) {
+  const context = canvas.getContext('2d', {alpha:false});
   const opening = stage.querySelector('.pl-still'), end = stage.querySelector('.pl-end');
-  const frames = new Map(), jobs = new Set(), failed = new Set(), invalidJpeg = new Set();
-  const packs = createPaperPacks(() => {pump(); queue();});
-  let nearby = false, raf = 0, target = -1, drawn = -1, step = 1, wanted = [];
-  let generation = 0, lastMove = 0;
+  const avc = createPaperAvcFrames(queue);
+  let source = avc, mode = 'avc', nearby = false, raf = 0;
+  let target = -1, shown = -1, lastMove = 0, wanted = [];
+  let sought = -1, decoded = -1, timeout = 0;
 
   function queue() {
     if (nearby && !raf) raf = requestAnimationFrame(update);
   }
 
-  function trim() {
-    // A 4K RGBA decode occupies about 32 MiB. Retain a bounded set of poses,
-    // evicting those furthest from the predicted path first.
-    if (frames.size <= 8) return;
-    const keep = new Set(wanted);
-    const discard = [...frames.keys()].filter(i => !keep.has(i))
-      .sort((a,b) => Math.abs(b-target)-Math.abs(a-target));
-    while (frames.size > 8 && discard.length) {
-      const index = discard.shift();
-      closeImage(frames.get(index)); frames.delete(index);
-    }
+  function show(surface, index) {
+    if (stage.dataset.surface !== surface) stage.dataset.surface = surface;
+    shown = index;
   }
 
-  async function load(index, jpeg) {
-    const session = generation;
-    jobs.add(index);
-    try {
-      const image = await decode(index,jpeg,bitmap);
-      if (session !== generation) {closeImage(image); return;}
-      if ((image.naturalWidth || image.width) !== 3840 || (image.naturalHeight || image.height) !== 2160) {
-        closeImage(image); throw new Error('Unexpected paper resolution');
-      }
-      frames.set(index,image);
-      trim();
-      if (drawn < 0 || Math.abs(index-target) < Math.abs(drawn-target)) queue();
-    } catch {
-      if (session === generation) (jpeg ? invalidJpeg : failed).add(index);
-    } finally {
-      if (session === generation) {jobs.delete(index); pump();}
+  function closeFilm() {
+    clearTimeout(timeout);
+    if (video.hasAttribute('src')) {
+      video.removeAttribute('src');
+      video.load();
     }
+    sought = decoded = -1;
   }
 
-  function pump() {
-    if (!nearby) return;
-    for (const index of wanted) {
-      if (jobs.size >= 2) break;
-      if (index === drawn || frames.has(index) || jobs.has(index)) continue;
-      const jpeg = !invalidJpeg.has(index) && packs.jpeg(index);
-      if (jpeg) load(index,jpeg);
-      else if (invalidJpeg.has(index) || packs.unavailable(index)) {
-        if (!failed.has(index)) load(index,null);
-      } else if (index === target) packs.focus(index);
+  function useImages() {
+    if (!nearby || mode !== 'film') return;
+    mode = 'images';
+    closeFilm();
+    source = createPaperJpegFrames(queue);
+    source.request(wanted);
+    queue();
+  }
+
+  function useFilm() {
+    mode = 'film';
+    source.release();
+    if (!video.canPlayType('video/mp4; codecs="avc1.640034"')) {
+      useImages();
+      return;
     }
+    video.preload = 'auto';
+    video.src = filmURL;
+    timeout = setTimeout(useImages, 6000);
+  }
+
+  function filmReady() {
+    if (!nearby || mode !== 'film' || video.seeking || video.readyState < 2) return;
+    if (video.videoWidth !== 3840 || video.videoHeight !== 2160) {useImages(); return;}
+    clearTimeout(timeout);
+    decoded = sought >= 0 ? sought : 0;
+    queue();
+  }
+
+  function seekFilm() {
+    if (video.readyState < 1 || video.seeking || target === sought) return;
+    sought = target;
+    video.currentTime = (target + .25) / samplesPerSecond;
+    clearTimeout(timeout);
+    timeout = setTimeout(useImages, 6000);
   }
 
   function select(index) {
     if (index === target) return;
     const now = performance.now();
-    if (target >= 0) {
-      const delta = index-target, elapsed = now-lastMove;
-      const speed = elapsed < 100 ? Math.round(Math.abs(delta)*16.7/Math.max(8,elapsed)) : 1;
-      step = Math.sign(delta)*Math.min(10,Math.max(1,speed));
-    }
-    lastMove = now;
+    const delta = index-target, elapsed = now-lastMove;
+    const stride = target < 0 ? 1 : Math.sign(delta) * (elapsed < 100
+      ? Math.max(1, Math.min(10, Math.round(Math.abs(delta)*16.7/Math.max(8,elapsed)))) : 1);
     target = index;
-    // During a flick, spend decode time on the next screen refreshes instead
-    // of neighbors that the gesture has already skipped.
-    const path = Math.abs(step) > 1 ? [0,1,2,3,-1] : [0,1,2,-1,3,4];
-    wanted = path.map(offset => index+offset*step).filter(i => i >= 0 && i <= lastPaperSample);
-    packs.warm(index,step);
-    pump();
+    lastMove = now;
+    wanted = [0,1,2,3,-1,4].map(k => index+k*stride).filter(i => i >= 0 && i <= lastPaperSample);
+    if (mode !== 'film') source.request(wanted);
+  }
+
+  function draw(image, index) {
+    if (canvas.width !== 3840) {canvas.width = 3840; canvas.height = 2160;}
+    context.drawImage(image, 0, 0);
+    canvas.dataset.frame = String(index);
+    show('detail', index);
   }
 
   function paint() {
-    let best = drawn, distance = drawn < 0 ? Infinity : Math.abs(drawn-target);
-    for (const index of frames.keys()) {
-      const delta = Math.abs(index-target);
-      if (delta < distance) {best = index; distance = delta;}
-    }
-    for (const [index, poster] of [[0,opening],[lastPaperSample,end]]) {
-      if (poster.complete && poster.naturalWidth === 3840 && Math.abs(index-target) <= distance) {
-        best = index; distance = Math.abs(index-target);
-      }
-    }
-    if (best < 0 || !context) return;
-    if ((best === 0 && opening.complete && opening.naturalWidth === 3840) ||
-        (best === lastPaperSample && end.complete && end.naturalWidth === 3840)) {
-      stage.dataset.surface = best === 0 ? 'opening' : 'end';
+    // An endpoint poster is an exact pose. Showing it in the middle of a
+    // gesture can make the whole stack appear to collapse in a single tick.
+    const poster = target === 0 ? opening : target === lastPaperSample ? end : null;
+    if (poster?.complete && poster.naturalWidth === 3840) {
+      show(target === 0 ? 'opening' : 'end', target);
       return;
     }
-    if (best !== drawn) {
-      if (canvas.width !== 3840) {canvas.width = 3840; canvas.height = 2160;}
-      const image = frames.get(best);
-      if (bitmap) {
-        bitmap.transferFromImageBitmap(image);
-        frames.delete(best);
-      } else context.drawImage(image,0,0);
-      canvas.dataset.frame = String(best);
-      drawn = best;
+    if (!context || target === shown) return;
+    if (canvas.dataset.frame === String(target)) {
+      show('detail', target);
+      return;
     }
-    stage.dataset.surface = 'detail';
+    if (mode === 'film') {
+      if (decoded >= 0 && (decoded-shown)*(target-shown) > 0 &&
+          Math.abs(decoded-shown) <= Math.abs(target-shown) && !video.seeking && video.readyState >= 2) {
+        draw(video, decoded);
+      }
+      return;
+    }
+    // Walk back from the desired pose towards the displayed one. A late
+    // decode can advance the gesture, but can never overshoot or rewind it.
+    const previous = shown < 0 ? 0 : shown;
+    const direction = Math.sign(target-previous) || 1;
+    for (let i=target; (i-previous)*direction >= 0; i-=direction) {
+      if (i === shown) return;
+      if (!source.has(i)) continue;
+      const image = source.take(i);
+      try {draw(image, i);} finally {image.close?.();}
+      return;
+    }
   }
 
   function update() {
     raf = 0;
-    if (!nearby) return;
     const r = section.getBoundingClientRect();
-    const travel = Math.max(1,r.height-stage.clientHeight);
-    const index = Math.round(lastPaperSample * Math.max(0,Math.min(1,-r.top/travel)));
-    select(index);
+    const progress = Math.max(0,Math.min(1,-r.top / Math.max(1,r.height-stage.clientHeight)));
+    select(Math.round(progress*lastPaperSample));
+    if (mode === 'avc' && avc.state() === 'unavailable') useFilm();
     paint();
+    if (mode === 'film') seekFilm();
   }
 
   function release() {
-    generation++;
-    cancelAnimationFrame(raf);
-    raf = 0; target = drawn = -1; step = 1; wanted = [];
-    packs.release(); jobs.clear(); failed.clear(); invalidJpeg.clear();
-    for (const image of frames.values()) closeImage(image);
-    frames.clear();
+    cancelAnimationFrame(raf); raf = 0;
+    closeFilm();
+    source.release();
+    source = avc; mode = 'avc';
+    target = shown = -1; wanted = [];
     if (canvas.width > 1) canvas.width = canvas.height = 1;
     delete canvas.dataset.frame;
     delete stage.dataset.surface;
@@ -159,16 +145,20 @@ export function followNativePaper(section, stage, canvas) {
     nearby = entry.isIntersecting;
     if (nearby) {opening.loading = end.loading = 'eager'; queue();}
     else release();
-  },{rootMargin:'180% 0px'});
+  },{rootMargin:'450% 0px'});
   const geometry = new ResizeObserver(queue);
   visibility.observe(section); geometry.observe(section); geometry.observe(stage);
   window.addEventListener('scroll',queue,{passive:true});
   window.addEventListener('resize',queue);
-  opening.addEventListener('load',queue); end.addEventListener('load',queue);
+  for (const poster of [opening,end]) poster.addEventListener('load',queue);
+  for (const event of ['loadeddata','seeked']) video.addEventListener(event,filmReady);
+  video.addEventListener('error',useImages);
   return () => {
     nearby = false; visibility.disconnect(); geometry.disconnect();
     window.removeEventListener('scroll',queue); window.removeEventListener('resize',queue);
-    opening.removeEventListener('load',queue); end.removeEventListener('load',queue);
+    for (const poster of [opening,end]) poster.removeEventListener('load',queue);
+    for (const event of ['loadeddata','seeked']) video.removeEventListener(event,filmReady);
+    video.removeEventListener('error',useImages);
     release();
   };
 }
