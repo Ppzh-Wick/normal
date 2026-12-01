@@ -7,6 +7,20 @@
   display:block; position:absolute; inset:var(--lt-header) 0 0; margin:0; border:0;
   width:100%; height:calc(100% - var(--lt-header)); background:#080a0f;
 }
+.lt-frame:not([data-ready]) {pointer-events:none;}
+.lt-loading {
+  position:absolute; inset:var(--lt-header) 0 0; pointer-events:none;
+  background:#080a0f; transition:opacity .36s ease-out, visibility 0s;
+}
+.lt-loading img {display:block; width:100%; height:100%; object-fit:cover;}
+.lt-loading span {
+  position:absolute; bottom:5%; inset-inline:0; text-align:center;
+  color:#e5edf2; font:500 14px/1.5 var(--ex-sans,sans-serif); text-shadow:0 1px 5px #000;
+}
+.lt-loaded {opacity:0; visibility:hidden; transition-delay:0s,.36s;}
+[data-life-travel] .lc-film-holder[data-full-scene] {clip-path:none;}
+[data-life-travel] .lc-film-holder[data-full-scene] > .lt-wall {transform:none; opacity:1;}
+@media (prefers-reduced-motion:reduce) {.lt-loading {transition:none;}}
 .lt-return {
   position:absolute; right:clamp(16px,2.1vw,40px); bottom:clamp(12px,2svh,24px);
   background:#101218e8; color:#fff; padding:.48em .76em;

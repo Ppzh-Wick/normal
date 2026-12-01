@@ -13,7 +13,7 @@
 })();
 
 (() => {
-const segmenter = new Intl.Segmenter('zh-CN', {granularity: 'word'});
+let segmenter;
 const ignored = new Set(['的','了','和','与','在','是','有','什么','哪里','哪','年','我','请','想','查','一下','看看','关于','介绍','查询','李承三','先生','生平','他']);
 
 function normalize(value) {
@@ -21,6 +21,8 @@ function normalize(value) {
 }
 
 function words(value) {
+  if (typeof Intl.Segmenter !== 'function') return value.split(/\s+/).filter(Boolean);
+  segmenter ||= new Intl.Segmenter('zh-CN', {granularity: 'word'});
   return [...new Set([...segmenter.segment(value)].filter(part => part.isWordLike && !ignored.has(part.segment))
     .map(part => part.segment))];
 }
@@ -105,13 +107,41 @@ window.timelineSearch = async (message, current) => {
   const clamp = value => Math.max(0, Math.min(1, value));
   let area, ready = false, engaged = false, progress = 0;
   let audioAllowed = frameElement?.dataset.audible === 'true', updatingAudio = false;
+  let active = frameElement?.dataset.active !== 'false', suspended = false;
+  const pausedHere = new Map();
   window.liExhibitionMuted = () => !audioAllowed;
   const extent = () => Math.max(0, (area?.scrollHeight || 0) - (area?.clientHeight || 0));
   const inYearDetail = () => !reading && !!window.AppState?.get('Work/project');
+  window.liExhibitionFollowsHost = () => ready && !engaged && !inYearDetail();
 
   function paint() {
-    if (ready && !engaged) area.scrollTop = progress * extent();
+    if (ready && !suspended && !engaged) area.scrollTop = progress * extent();
   }
+  function pauseVideo(video) {
+    if (!(video instanceof HTMLVideoElement) || video.paused || video.ended) return;
+    pausedHere.set(video, video.currentSrc);
+    video.pause();
+  }
+  function syncActivity() {
+    if (reading || !ready) return;
+    const pause = !active || document.hidden;
+    if (pause === suspended) return;
+    suspended = pause;
+    if (pause) {
+      window.Render.pause();
+      document.querySelectorAll('video').forEach(pauseVideo);
+      pauseVideo(window.AppState.get('ViewController/video')?.video?.video);
+    } else {
+      window.Render.resume();
+      for (const [video, src] of pausedHere) {
+        if (video.currentSrc === src && video.paused && !video.ended) video.play().catch(() => {});
+      }
+      pausedHere.clear();
+      paint();
+    }
+  }
+  document.addEventListener('visibilitychange', syncActivity);
+  document.addEventListener('play', event => {if (suspended) pauseVideo(event.target);}, true);
   function engage() {
     if (ready && !engaged) {
       engaged = true;
@@ -144,7 +174,8 @@ window.timelineSearch = async (message, current) => {
       if (engaged && Math.abs(value-progress) > .0001) release({sync:false});
       progress = clamp(value);
       paint();
-    } else if (type === 'audio') setAudio(value);
+    } else if (type === 'active') {active = !!value; syncActivity();}
+    else if (type === 'audio') setAudio(value);
     else if (type === 'release') release({sync:false});
     else if (type === 'return' && !inYearDetail()) release({focus:true});
   });
@@ -197,9 +228,10 @@ window.timelineSearch = async (message, current) => {
       });
     }
     window.addEventListener('resize', paint);
+    syncActivity();
     paint();
     tell('ready');
   }
-  if (document.readyState === 'complete') attach();
-  else window.addEventListener('load', attach, {once:true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
+  else attach();
 })();

@@ -2,14 +2,14 @@ import React, {useEffect, useRef, useState} from 'react';
 import './life-timeline.css';
 
 const root = import.meta.env.BASE_URL + 'life-timeline/';
-const version = '?v=1967';
+const version = '?v=timeline-2';
 const edition = root + 'unsupported.html' + version + '#life';
 
 function ReadingTimeline({english}) {
   const [records, setRecords] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(root + 'assets/cms/projects-dev.json' + version, {signal:controller.signal})
+    fetch(root + 'assets/cms/projects-dev.json?v=1967', {signal:controller.signal})
       .then(response => response.json())
       .then(items => setRecords(items.filter(item => item.recordType === 'year').sort((a,b) => a.year - b.year)))
       .catch(() => {});
@@ -27,11 +27,13 @@ function ReadingTimeline({english}) {
 
 function LiveTimeline({english, sound, blocked, onSoundChange}) {
   const host = useRef(null), frame = useRef(null), progress = useRef(0);
-  const [near, setNear] = useState(false), [visible, setVisible] = useState(false);
+  const [mounted, setMounted] = useState(false), [visible, setVisible] = useState(false);
+  const [ready, setReady] = useState(false);
   const [covered, setCovered] = useState(false), [interaction, setInteraction] = useState('passive');
   const [hidden, setHidden] = useState(document.hidden);
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const audible = sound && visible && !hidden && !covered && !blocked;
+  const active = visible && !hidden && !covered && !blocked;
+  const audible = sound && active;
 
   function send(type, value) {
     frame.current?.contentWindow?.postMessage({source:'li-exhibition', type, value}, location.origin);
@@ -40,12 +42,14 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
   useEffect(() => {
     const node = host.current, preference = matchMedia('(prefers-reduced-motion: reduce)');
     const preload = new IntersectionObserver(([entry]) => {
-      setNear(entry.isIntersecting);
-      if (!entry.isIntersecting) setInteraction('passive');
-    }, {rootMargin:'220% 0px'});
+      if (entry.isIntersecting) {
+        setMounted(true);
+        preload.disconnect();
+      }
+    }, {rootMargin:'3200px 0px'});
     const visibility = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
     const updateVisibility = () => setHidden(document.hidden);
-    const motion = () => { setReduced(preference.matches); setInteraction('passive'); };
+    const motion = () => { setReduced(preference.matches); setReady(false); setInteraction('passive'); };
     const initialTravel = node.style.getPropertyValue('--lc-scene-travel');
     if (initialTravel) progress.current = Number(initialTravel);
     function travel(event) {
@@ -56,7 +60,8 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
       setCovered(event.detail.covered);
       if (event.detail.covered) send('release');
     }
-    preload.observe(node);
+    // The chapter track has stable bounds while the reveal clips and scales its iframe.
+    preload.observe(node.closest('[data-life-travel]') || node);
     visibility.observe(node);
     node.addEventListener('li-scene-travel', travel);
     node.addEventListener('li-film-cover', cover);
@@ -72,6 +77,7 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
   }, []);
 
   useEffect(() => { send('audio', audible); }, [audible]);
+  useEffect(() => { send('active', active); }, [active]);
   useEffect(() => {
     if (interaction !== 'detail' || !visible || blocked || covered) return;
     // The exhibition header sits outside the iframe. A wheel gesture there
@@ -92,6 +98,8 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
       const node = host.current;
       if (type === 'ready') {
         frame.current.dataset.ready = 'true';
+        setReady(true);
+        send('active', active);
         send('travel', progress.current);
         send('audio', audible);
       } else if (type === 'wheel') {
@@ -121,13 +129,20 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
     }
     window.addEventListener('message', message);
     return () => window.removeEventListener('message', message);
-  }, [audible, blocked, visible, onSoundChange]);
+  }, [audible, active, blocked, visible, onSoundChange]);
 
   return <section ref={host} id="life-timeline" className="lt-wall li-film" tabIndex={-1}
     aria-label={english ? 'Life timeline' : '生平时间线'}>
-    {near && <iframe key={reduced ? 'reading' : 'scene'} className="lt-frame" ref={frame}
-      title={english ? 'Li Chengsan’s interactive timeline, in Chinese' : '李承三生平时间线'}
-      src={reduced ? edition : root + 'index.html' + version} data-audible={!!audible}/>}
+    {mounted && <>
+      <iframe key={reduced ? 'reading' : 'scene'} className="lt-frame" ref={frame}
+        title={english ? 'Li Chengsan’s interactive timeline, in Chinese' : '李承三生平时间线'}
+        src={reduced ? edition : root + 'index.html' + version} data-audible={audible} data-active={active}
+        tabIndex={ready ? undefined : -1}/>
+      <div className={'lt-loading' + (ready ? ' lt-loaded' : '')} aria-hidden={ready || undefined}>
+        <img src={root + 'media/opening-preview.webp'} alt="" decoding="async"/>
+        {!ready && <span role="status">{english ? 'Loading the timeline…' : '正在载入时间线…'}</span>}
+      </div>
+    </>}
     {interaction === 'wall' && <button type="button" className="lt-return" onClick={() => send('return')}>
       {english ? '[ Back to the exhibition ]' : '[ 返回展览 ]'}
     </button>}

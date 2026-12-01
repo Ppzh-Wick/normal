@@ -57,7 +57,7 @@ export default function EditorialHero({ chapter, english, reading, onOpen, child
     const scene = stage.firstElementChild;
     const marker = hold.current;
     let near = false, frame = 0;
-    let lastTravel;
+    let lastTravel, fullScene;
     const notifyFilm = value => {
       if (covered.current === value) return;
       covered.current = value;
@@ -85,6 +85,10 @@ export default function EditorialHero({ chapter, english, reading, onOpen, child
         stage.style.setProperty('--lc-scene-inset', (40 * (1 - arrival)).toFixed(3) + '%');
         stage.style.setProperty('--lc-scene-scale', (1 - .25 * (1 - arrival) - .30 * exit).toFixed(5));
         stage.style.setProperty('--lc-scene-opacity', (1 - .40 * (1 - arrival) - .80 * exit).toFixed(4));
+        if (timeline && fullScene !== (arrival === 1 && exit === 0)) {
+          fullScene = arrival === 1 && exit === 0;
+          stage.toggleAttribute('data-full-scene', fullScene);
+        }
         if (timeline && lastTravel !== travel) {
           lastTravel = travel;
           scene.style.setProperty('--lc-scene-travel', String(travel));
