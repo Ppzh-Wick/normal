@@ -1,5 +1,6 @@
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import {createPaperFrames} from './paper-frames.js';
+import {paperDetailURL} from './paper-detail.js';
 import './paper-lesson.css';
 
 const mediaRoot = import.meta.env.BASE_URL + 'li-paper/';
@@ -7,7 +8,12 @@ const fps = 24;
 const lastFilmFrame = 136;
 
 function posterSources(name) {
-  return mediaRoot + name + '.webp 1280w, ' + mediaRoot + name + '-2560.webp 2560w';
+  const sample = name === 'classroom-opening' ? 0 : 272;
+  return mediaRoot + name + '.webp 1280w, ' + mediaRoot + name + '-2560.webp 2560w, ' + paperDetailURL(sample) + ' 3840w';
+}
+
+function useDefaultPoster(event) {
+  event.currentTarget.removeAttribute('srcset');
 }
 
 export default function PaperLesson({onNext, language='zh', still=false}) {
@@ -97,7 +103,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
       }
       const aspect = width / height;
       const imageWidth = aspect >= 1.6 && aspect <= 2 ? Math.max(width, height * 16/9) : Math.min(width, height * 16/9);
-      const status = frames.paint(pose, imageWidth * window.devicePixelRatio > 1280, fast);
+      const status = frames.paint(pose, imageWidth * window.devicePixelRatio, fast, inViewport && target > 0 && target < 1);
       if (status === 'ready') stage.classList.add('pl-drawn');
       const poster = target === 0 ? opening : target === 1 ? ending : null;
       waitingForSheets = status !== 'ready' && !(poster?.complete && poster.naturalWidth);
@@ -169,11 +175,11 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
   return <section id="classroom" className={'pl-track' + (staticView ? ' pl-static' : '')} ref={track} aria-labelledby="pl-title" data-header-tone="dark">
     <div className="pl-frame" ref={frame}>
       <figure className="pl-model" role="img" aria-label={en?'Coloured sheets settle one by one. At the edge of the stack their thin lines trace the shape of sedimentary beds.':'彩纸逐张落下。镜头贴近时，叠起的纸边勾勒出岩层般的纹路。'}>
-        <img className="pl-still" src={mediaRoot + poster + '.webp'} srcSet={posterSources(poster)} sizes="100vw" alt="" decoding="async" loading="lazy"/>
+        <img className="pl-still" src={mediaRoot + poster + '.webp'} srcSet={posterSources(poster)} sizes="100vw" alt="" decoding="async" loading="lazy" onError={useDefaultPoster}/>
         {!staticView && <>
           <video ref={media} aria-hidden="true" muted playsInline preload="none" disablePictureInPicture/>
           <canvas ref={canvas} width={1280} height={720} aria-hidden="true"/>
-          <img className="pl-end" src={mediaRoot + 'classroom-section.webp'} srcSet={posterSources('classroom-section')} sizes="100vw" alt="" decoding="async" loading="lazy"/>
+          <img className="pl-end" src={mediaRoot + 'classroom-section.webp'} srcSet={posterSources('classroom-section')} sizes="100vw" alt="" decoding="async" loading="lazy" onError={useDefaultPoster}/>
         </>}
       </figure>
       <div className="pl-caption">
