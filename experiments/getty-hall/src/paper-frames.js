@@ -1,84 +1,72 @@
 import {createPaperSheetCache} from './paper-sheet-cache.js';
-import {createPaperDetail} from './paper-detail.js';
+import {createPaperDetail, lastPaperSample} from './paper-detail.js';
 
-const lastSample = 272;
 const samplesPerSheet = 6;
-const normal = {width:1280, height:720};
-const wide = {width:1920, height:1080};
-const ultra = {width:3840, height:2160};
-
-function drawFrame(context, sheet, detail, index, source, output) {
-  if (detail) {
-    context.drawImage(detail, 0, 0, output.width, output.height);
-    return;
-  }
-  const tile = index % samplesPerSheet;
-  context.drawImage(sheet, tile % 3 * source.width, Math.floor(tile / 3) * source.height,
-    source.width, source.height, 0, 0, output.width, output.height);
-}
 
 export function createPaperFrames(motionCanvas, detailCanvas, invalidate) {
   const motion = motionCanvas.getContext('2d', {alpha:false});
   const still = detailCanvas.getContext('2d', {alpha:false});
   const cache = createPaperSheetCache(invalidate);
   const detail = createPaperDetail(invalidate);
-  let lastInput = null, direction = 1;
-  let motionPose = -1, detailPose = -1, detailQuality = 0;
+  let previous = -1, direction = 1, resumePreloadAt = 0;
+  let motionPose = -1, motionSource = 0, detailPose = -1;
 
-  function paint(progress, screenPixels, refine) {
+  function paint(progress, screenPixels, nearby, filmBuffered) {
     if (!motion) return 'failed';
-    const target = progress * lastSample;
-    if (lastInput !== null && target !== lastInput) direction = Math.sign(target - lastInput);
-    lastInput = target;
-    const lower = Math.floor(target), upper = Math.ceil(target);
-    const group = Math.floor(lower / samplesPerSheet), nextGroup = Math.floor(upper / samplesPerSheet);
-    const highDensity = refine && still && screenPixels > normal.width;
-    cache.warm(group, nextGroup, direction, highDensity);
-    detail.select(lower, upper, highDensity && screenPixels > wide.width);
-
-    const firstDetail = detail.pixels(lower), secondDetail = detail.pixels(upper);
-    const full = highDensity && cache.pixels(group, true) && cache.pixels(nextGroup, true);
-    const source = full ? wide : normal;
-    const first = cache.pixels(group, !!full), second = cache.pixels(nextGroup, !!full);
-    const output = firstDetail && secondDetail ? ultra : source;
-    const isDetail = output !== normal;
-    const quality = output.width;
-    if (isDetail && detailPose === target && detailQuality === quality) return 'detail';
-    if (!isDetail && motionPose === target) return 'canvas';
-    if ((!first && !firstDetail) || (!second && !secondDetail)) {
-      if (motionPose === target) return 'canvas';
-      const broken = higher => cache.failed(group, higher) || cache.failed(nextGroup, higher);
-      return broken(false) && (!highDensity || broken(true)) ? 'failed' : 'pending';
+    // Mixing two falling sheets makes two translucent edges, even at 4K.
+    const index = Math.round(progress * lastPaperSample);
+    const now = performance.now();
+    if (previous >= 0 && index !== previous) {
+      direction = Math.sign(index - previous);
+      if (Math.abs(index - previous) >= 3) resumePreloadAt = now + 80;
     }
-
-    // Only the stationary surface ever allocates a large backing store.
-    // Resuming a gesture just reveals the existing 720p motion canvas.
-    const context = isDetail ? still : motion;
-    if (isDetail && detailCanvas.width !== output.width) {
-      detailCanvas.width = output.width;
-      detailCanvas.height = output.height;
+    previous = index;
+    const group = Math.floor(index / samplesPerSheet);
+    const wide = screenPixels > 1280;
+    const ultra = nearby && still && screenPixels > 1920;
+    // A buffered all-keyframe movie can follow a flick without decoding
+    // sprite sheets that are already several poses behind the scroll.
+    const prefetch = !filmBuffered || now >= resumePreloadAt;
+    if (prefetch) cache.warm(group, direction, wide);
+    if (prefetch || !ultra) detail.select(index, direction, ultra);
+    if (ultra) {
+      if (detailPose === index) return 'detail';
+      const image = detail.pixels(index);
+      if (image) {
+        if (detailCanvas.width !== 3840) {
+          detailCanvas.width = 3840;
+          detailCanvas.height = 2160;
+        }
+        still.drawImage(image, 0, 0);
+        detailPose = index;
+        return 'detail';
+      }
     }
-    drawFrame(context, first, firstDetail, lower, source, output);
-    if (lower !== upper) {
-      context.globalAlpha = target - lower;
-      drawFrame(context, second, secondDetail, upper, source, output);
-      context.globalAlpha = 1;
+    const full = wide && cache.pixels(group, true);
+    const sheet = full || cache.pixels(group);
+    if (!sheet) return cache.failed(group) && (!wide || cache.failed(group, true)) ? 'failed' : 'pending';
+    const sourceWidth = full ? 1920 : 1280;
+    const width = wide ? 1920 : 1280;
+    if (motionCanvas.width !== width) {
+      motionCanvas.width = width;
+      motionCanvas.height = width * 9/16;
+      motionPose = -1;
     }
-    if (isDetail) {
-      detailPose = target;
-      detailQuality = quality;
-      return 'detail';
+    if (motionPose !== index || motionSource !== sourceWidth) {
+      const tile = index % samplesPerSheet, sourceHeight = sourceWidth * 9/16;
+      motion.drawImage(sheet, tile % 3 * sourceWidth, Math.floor(tile / 3) * sourceHeight,
+        sourceWidth, sourceHeight, 0, 0, width, motionCanvas.height);
+      motionPose = index;
+      motionSource = sourceWidth;
     }
-    motionPose = target;
     return 'canvas';
   }
 
   function release() {
     cache.release();
     detail.release();
-    lastInput = null;
-    motionPose = detailPose = -1;
-    detailQuality = 0;
+    previous = motionPose = detailPose = -1;
+    resumePreloadAt = 0;
     if (detailCanvas.width > 1) detailCanvas.width = detailCanvas.height = 1;
   }
   return {paint, release};

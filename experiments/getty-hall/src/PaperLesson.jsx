@@ -4,8 +4,14 @@ import {paperDetailURL} from './paper-detail.js';
 import './paper-lesson.css';
 
 const mediaRoot = import.meta.env.BASE_URL + 'li-paper/';
-const fps = 24;
-const lastFilmFrame = 136;
+const fullFilm = {file:'classroom-motion-1080.mp4', fps:48, last:272};
+const compactFilm = {file:'classroom-film.mp4', fps:24, last:136};
+
+function displayedImagePixels(width, height) {
+  const aspect = width / height;
+  const imageWidth = aspect >= 1.6 && aspect <= 2 ? Math.max(width, height * 16/9) : Math.min(width, height * 16/9);
+  return imageWidth * window.devicePixelRatio;
+}
 
 function posterSources(name) {
   const sample = name === 'classroom-opening' ? 0 : 272;
@@ -29,10 +35,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
     const frames = createPaperFrames(canvas.current, detailCanvas.current, queue);
     let nearby = false, requested = false, videoFailed = false;
     let request = 0, submitted = -1;
-    let input = -1, pose = 0, displayed = 0;
-    // A cold visit can first show a whole film frame. Keep that same pose
-    // when its sheets arrive and when the visitor scrolls back to this point.
-    const visitedPoses = new Map();
+    let input = -1, displayed = 0, film = compactFilm;
     let settled = false, restTimer = 0, anticipateFilm = false, waitingForSheets = false;
     const opening = stage.querySelector('.pl-still'), ending = stage.querySelector('.pl-end');
 
@@ -42,17 +45,11 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
     function show(surface) {
       if (stage.dataset.surface !== surface) stage.dataset.surface = surface;
     }
-    function rememberPose(target, value) {
-      if (!visitedPoses.has(target)) {
-        if (visitedPoses.size >= 8192) visitedPoses.delete(visitedPoses.keys().next().value);
-        visitedPoses.set(target, value);
-      }
-      return visitedPoses.get(target);
-    }
     function prepareFilm() {
       if (video.hasAttribute('src')) return;
+      film = displayedImagePixels(stage.clientWidth, stage.clientHeight) > 1280 ? fullFilm : compactFilm;
       video.preload = 'metadata';
-      video.src = mediaRoot + 'classroom-film.mp4';
+      video.src = mediaRoot + film.file;
     }
     function startBackup() {
       if (!nearby || requested) return;
@@ -66,18 +63,17 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
         return;
       }
       if (!requested || video.readyState < 1 || video.seeking) return;
-      const index = Math.round(target * lastFilmFrame);
+      const index = Math.round(target * film.last);
       if (reveal && submitted >= 0 && video.readyState >= 2) {
-        const decoded = submitted / lastFilmFrame;
+        const decoded = submitted / film.last;
         if (submitted === index || Math.abs(target - decoded) < Math.abs(target - displayed)) {
           show('video');
           displayed = decoded;
-          if (submitted === index) pose = rememberPose(target, decoded);
         }
       }
       if (submitted !== index) {
         submitted = index;
-        video.currentTime = (index + .5) / fps;
+        video.currentTime = (index + .5) / film.fps;
       }
     }
 
@@ -92,7 +88,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
       if (rect.top < window.innerHeight * 1.8 && rect.bottom > -height * .8 && !videoFailed) startBackup();
       const target = displacement <= .5 ? 0 : displacement >= travel - .5 ? 1 : displacement / travel;
       if (target !== input) {
-        anticipateFilm = input >= 0 && Math.abs(target - input) * lastFilmFrame >= .75;
+        anticipateFilm = input >= 0 && Math.abs(target - input) * film.last >= .75;
         settled = false;
         clearTimeout(restTimer);
         if (target > 0 && target < 1) restTimer = setTimeout(() => {
@@ -100,11 +96,16 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
           queue();
         }, 150);
         input = target;
-        pose = visitedPoses.get(target) ?? target;
       }
-      const aspect = width / height;
-      const imageWidth = aspect >= 1.6 && aspect <= 2 ? Math.max(width, height * 16/9) : Math.min(width, height * 16/9);
-      const status = frames.paint(pose, imageWidth * window.devicePixelRatio, inViewport && settled);
+      const time = (Math.round(target * film.last) + .5) / film.fps;
+      const ranges = video.buffered;
+      let filmBuffered = false;
+      if (!videoFailed && video.readyState >= 2) {
+        for (let i = 0; i < ranges.length; i++) {
+          if (time >= ranges.start(i) && time <= ranges.end(i)) {filmBuffered = true; break;}
+        }
+      }
+      const status = frames.paint(target, displayedImagePixels(width, height), inViewport, filmBuffered);
       const ready = status === 'canvas' || status === 'detail';
       if (ready) stage.classList.add('pl-drawn');
       const poster = target === 0 ? opening : target === 1 ? ending : null;
@@ -114,8 +115,7 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
         show(target === 0 ? 'opening' : 'end');
       } else if (ready) {
         show(status);
-        displayed = pose;
-        rememberPose(target, pose);
+        displayed = target;
         if (anticipateFilm || settled) useFilm(target, status, false);
       } else {
         useFilm(target, status);
@@ -144,7 +144,14 @@ export default function PaperLesson({onNext, language='zh', still=false}) {
     window.addEventListener('resize', queue);
     opening.addEventListener('load', queue);
     ending.addEventListener('load', queue);
-    const onError = () => {videoFailed = true; queue();};
+    function onError() {
+      if (film === fullFilm) {
+        film = compactFilm;
+        submitted = -1;
+        video.src = mediaRoot + film.file;
+      } else videoFailed = true;
+      queue();
+    }
     function onSeeked() {
       // Start the next seek at decoder completion, even between display ticks.
       if (nearby && waitingForSheets) useFilm(input, 'pending');
