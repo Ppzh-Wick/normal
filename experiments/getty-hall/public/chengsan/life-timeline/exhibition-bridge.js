@@ -1,3 +1,17 @@
+// Bookmarks from the first edition can point beyond the end of Li's life.
+(() => {
+  const reader = location.pathname.endsWith('/unsupported.html');
+  const prefix = reader ? '#y' : '#!/work/';
+  const retired = new Set(['1998', 'note-6', '2002']);
+  function restoreBookmark() {
+    if (!location.hash.startsWith(prefix) || !retired.has(location.hash.slice(prefix.length))) return;
+    history.replaceState(history.state, '', prefix + '1967');
+    if (reader) document.getElementById('y1967')?.scrollIntoView();
+  }
+  restoreBookmark();
+  window.addEventListener('hashchange', restoreBookmark);
+})();
+
 (() => {
 const segmenter = new Intl.Segmenter('zh-CN', {granularity: 'word'});
 const ignored = new Set(['的','了','和','与','在','是','有','什么','哪里','哪','年','我','请','想','查','一下','看看','关于','介绍','查询','李承三','先生','生平','他']);
@@ -40,11 +54,19 @@ function answer(content, thread, entries, bySlug) {
   const query = normalize(context ? content.slice(context[0].length) : content);
   const current = bySlug.get(context?.[1]) || bySlug.get(thread.lastSlug);
   const mainEntries = entries.filter(entry => entry.project.recordType === 'year').sort((a,b) => a.year-b.year);
+  const lastYear = mainEntries.at(-1).year;
+  const requestedYear = query.match(/(?:^|\D)((?:18|19|20)\d{2})(?!\d)/)?.[1];
+  if (Number(requestedYear) > lastYear) {
+    thread.queue = [];
+    return {slug:'', text:`生平时间线到 ${lastYear} 年结束。`};
+  }
   let choice;
   if (current && /^(?:介绍一下|详细|详情|展开|更多|全文|讲讲|details?|more)[吧。！!？?\s]*$/.test(query)) {
     choice = current;
   } else if (/^(?:下一年|下一个年份|下一条|next year|next)[。！!？?\s]*$/.test(query)) {
+    thread.queue = [];
     choice = current ? mainEntries.find(entry => entry.year > current.year) : mainEntries[0];
+    if (current?.year === lastYear) return {slug:'', text:`${lastYear} 年是这条生平时间线的最后一年。`};
   } else if (/^(?:上一个年份|上一条|上一年|previous)[。！!？?\s]*$/.test(query)) {
     choice = current && mainEntries.filter(entry => entry.year < current.year).at(-1);
   } else if (thread.queue.length && /^(?:还有吗|还有呢|换一个|另一个|another)[。！!？?\s]*$/.test(query)) {
@@ -65,7 +87,7 @@ function answer(content, thread, entries, bySlug) {
 let searchIndex;
 const thread = { lastSlug: '', queue: [] };
 window.timelineSearch = async (message, current) => {
-  searchIndex ||= fetch('assets/cms/projects-dev.json').then(r => r.json()).then(projects => {
+  searchIndex ||= fetch('assets/cms/projects-dev.json?v=1967').then(r => r.json()).then(projects => {
     const entries = projects.map(searchable).sort((a, b) => a.project.priority - b.project.priority || a.name.localeCompare(b.name));
     return { entries, bySlug: new Map(entries.map(entry => [entry.slug, entry])) };
   }).catch(error => { searchIndex = null; throw error; });
@@ -155,7 +177,7 @@ window.timelineSearch = async (message, current) => {
     area = reading ? document.scrollingElement : document.querySelector('.FXScroll');
     if (!area || (!reading && (!window.AppState?.get('Global/loadFinished') || !window.CMSData?.workPages?.length))) {
       if (performance.now()-start < 60000) setTimeout(attach, 150);
-      else if (!reading) location.replace('unsupported.html#life');
+      else if (!reading) location.replace(window._UNSUPPORTED_PAGE_);
       return;
     }
     ready = true;

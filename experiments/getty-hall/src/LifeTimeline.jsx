@@ -2,13 +2,14 @@ import React, {useEffect, useRef, useState} from 'react';
 import './life-timeline.css';
 
 const root = import.meta.env.BASE_URL + 'life-timeline/';
-const edition = root + 'unsupported.html#life';
+const version = '?v=1967';
+const edition = root + 'unsupported.html' + version + '#life';
 
 function ReadingTimeline({english}) {
   const [records, setRecords] = useState([]);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(root + 'assets/cms/projects-dev.json', {signal:controller.signal})
+    fetch(root + 'assets/cms/projects-dev.json' + version, {signal:controller.signal})
       .then(response => response.json())
       .then(items => setRecords(items.filter(item => item.recordType === 'year').sort((a,b) => a.year - b.year)))
       .catch(() => {});
@@ -126,7 +127,7 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
     aria-label={english ? 'Life timeline' : '生平时间线'}>
     {near && <iframe key={reduced ? 'reading' : 'scene'} className="lt-frame" ref={frame}
       title={english ? 'Li Chengsan’s interactive timeline, in Chinese' : '李承三生平时间线'}
-      src={reduced ? edition : root + 'index.html'} data-audible={!!audible}/>}
+      src={reduced ? edition : root + 'index.html' + version} data-audible={!!audible}/>}
     {interaction === 'wall' && <button type="button" className="lt-return" onClick={() => send('return')}>
       {english ? '[ Back to the exhibition ]' : '[ 返回展览 ]'}
     </button>}
