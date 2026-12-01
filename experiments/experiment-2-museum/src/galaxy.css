@@ -79,7 +79,6 @@
   }
   .network .atlas-search-feedback button:hover{text-decoration:underline}
   .network .atlas-search-feedback kbd{font:inherit;color:#c4cad7}
-  .atlas-legend-slot:has(> [data-placement="legend"]) .atlas-search-feedback{visibility:hidden}
   .network .atlas-search:focus-within{border-color:#ffb895}
   .network .atlas-observatory [data-search-match] .atlas-complete-name{fill:#ffcea6}
   .network .atlas-observatory [data-search-match] .atlas-node-halo{stroke:#ffbd88;stroke-opacity:1;stroke-width:2}

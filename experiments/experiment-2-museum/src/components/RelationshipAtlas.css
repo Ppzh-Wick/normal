@@ -422,3 +422,11 @@
   pointer-events:stroke;
 }
 .atlas-radial-link .atlas-radial-relation { pointer-events:none; }
+
+
+.atlas-legend-slot { flex:1; min-width:0; }
+@media (min-width:1000px) {
+  .atlas-radial-link { cursor:pointer; }
+  .atlas-is-dragging .atlas-complete-network,
+  .atlas-is-dragging .atlas-radial-link { cursor:grabbing; }
+}

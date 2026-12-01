@@ -1,7 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState, useId, useEffect } from 'react';
 import './RelationshipAtlas.css';
 import {OrbitTheatre,OrbitLightDefs} from './OrbitTheatre.jsx';
-import RelationPreview from './RelationPreview.jsx';
 import { centerPortraitScale, portraitTransform, pairCamera, fitAtlasFrame, keepAtlasInFrame } from './relationFocus.mjs';
 
 const CURATED = ['stille', 'berlin', 'chengdu', 'sichuan-map', 'jialing', 'guo-lingzhi', 'zhou-tingru', 'arnold-heim'];
@@ -33,11 +32,10 @@ const SurveyPlate = React.memo(function SurveyPlate() {
 // full-caption view remains useful instead of covering another person's name.
 function layoutEdgeLabels(nodes, layout, selectedId, names){
  const centerScale=centerPortraitScale(selectedId),centerRadius=HIERARCHY.overview.center.halo*centerScale+3;
- const protectedPortrait={x:620,y:205,r:HIERARCHY.overview.center.radius*centerScale+2};
  const circles=[{x:620,y:205,r:centerRadius}];
  const coreNameY=overviewCoreNameY(centerScale);
  // The 36px archive serif extends below its baseline and has .11em tracking.
- const boxes=[{x:555,y:coreNameY-46,w:130,h:62}];
+ const boxes=[{x:558,y:coreNameY-44,w:124,h:58}];
  // The active relation uses 16px type with a 6px outline. Reserve that size
  // even before hover so adjacent captions keep their positions and clearance.
  const captionHeight=28;
@@ -55,13 +53,19 @@ function layoutEdgeLabels(nodes, layout, selectedId, names){
   const n=nodes[i],[x,y]=slots[i],dx=x-620,dy=y-205,reach=1/Math.sqrt(ellipse(x,y)),width=[...n.relation].length*16+8;
   const preferred=nodeTier(n)===2?.57:.74;
   let best=null;
-  for(let p=25;p<=95;p++){
-   const fraction=p/100,t=fraction*reach,px=620+dx*t,py=205+dy*t;
-   const box={x:px-width/2,y:py-captionHeight/2,w:width,h:captionHeight};
-   if(Math.max(ellipse(box.x,box.y),ellipse(box.x+box.w,box.y),ellipse(box.x,box.y+box.h),ellipse(box.x+box.w,box.y+box.h))>.965)continue;
-   if(circleOverlap(box,protectedPortrait)>0)continue;
-   const score=boxes.reduce((s,b)=>s+overlap(box,b),0)*130+circles.reduce((s,c)=>s+circleOverlap(box,c),0)*130+placed.reduce((s,b)=>s+overlap(box,b),0)*65+Math.abs(fraction-preferred)*56;
-   if(!best||score<best.score)best={x:px,y:py,box,score};
+  // Keep the word centered on the spoke when it fits. In a tight wedge,
+  // slide it a few glyphs across the spoke, keeping the line through its text.
+  for(const offset of [0, -.15, .15, -.30, .30]){
+   for(let p=25;p<=95;p++){
+    const fraction=p/100,t=fraction*reach,px=620+dx*t+offset*width,py=205+dy*t;
+    const box={x:px-width/2,y:py-captionHeight/2,w:width,h:captionHeight};
+    if(Math.max(ellipse(box.x,box.y),ellipse(box.x+box.w,box.y),ellipse(box.x,box.y+box.h),ellipse(box.x+box.w,box.y+box.h))>.965)continue;
+    if(circles.some(circle=>circleOverlap(box,circle)>0))continue;
+    const collisions=boxes.reduce((s,b)=>s+overlap(box,b),0)*130+placed.reduce((s,b)=>s+overlap(box,b),0)*65;
+    const score=collisions+Math.abs(fraction-preferred)*56+Math.abs(offset)*width;
+    if(!best||score<best.score)best={x:px,y:py,box,score,clear:collisions===0};
+   }
+   if(best?.clear)break;
   }
   // For compact layouts the graph center itself always lies within the people ring.
   // This defensive fallback is only for unexpected, much longer data labels.
@@ -156,8 +160,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
   const twoTiers = category !== "all";
   const overviewNodes = useMemo(() => [...filtered].sort((a,b) => categories.findIndex(c=>c.id===a.category)-categories.findIndex(c=>c.id===b.category)).map(node=>twoTiers?{...node,visualTier:2}:node), [filtered,categories,twoTiers]);
   const names=useMemo(()=>overviewNames(overviewNodes,atlasLayout,selected?.id),[overviewNodes,atlasLayout,selected?.id]);
-  const captionsNeeded = !desktop || showLabels;
-  const edgeLabels=useMemo(()=>captionsNeeded ? layoutEdgeLabels(overviewNodes,atlasLayout,selected?.id,names) : [],[captionsNeeded,overviewNodes,atlasLayout,selected?.id,names]);
+  const edgeLabels=useMemo(()=>layoutEdgeLabels(overviewNodes,atlasLayout,selected?.id,names),[overviewNodes,atlasLayout,selected?.id,names]);
   // Paint shorter spokes last so a longer neighbor cannot take all their pointer events.
   const spokes=useMemo(()=>overviewNodes.map((node,index)=>{
     const [x,y]=radialSlot(index,atlasLayout,overviewNodes);
@@ -178,7 +181,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
     document.fonts.ready.then(measure);
     document.fonts.addEventListener('loadingdone',measure);
     return()=>{active=false;observer.disconnect();document.fonts.removeEventListener('loadingdone',measure);};
-  },[desktop,atlasLayout,overviewNodes,selected?.id,captionsNeeded]);
+  },[desktop,atlasLayout,overviewNodes,selected?.id]);
   useLayoutEffect(()=>{
     // A pan from the previous coordinate frame can cross the new drawing's edge.
     if(frame) drawingRef.current?.getAnimations().forEach(animation=>{
@@ -364,7 +367,6 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
       </div> : <div className="atlas-hierarchy-key" role="list" aria-label="图谱图例">
         <span role="listitem"><i className="tier-one" aria-hidden="true"/>李承三</span><span role="listitem"><i className="tier-two" aria-hidden="true"/>{twoTiers?'本类关系':'人物'}</span>{!twoTiers&&<span role="listitem"><i className="tier-three" aria-hidden="true"/>机构、考察与成果</span>}
       </div>}
-      {desktop && preview && !isDragging && <RelationPreview node={preview} svgRef={svgRef} showLabels={showLabels} view={view} frame={frame}/>}
       </div>
       <div className="atlas-overview-tools"><button aria-pressed={showLabels} onClick={()=>{setShowLabels(!showLabels);requestAnimationFrame(()=>onNavigateWithin?.());}}>{showLabels?'隐藏关系词':'显示全部关系词'}</button></div>
     </div>
@@ -385,7 +387,7 @@ export function RelationshipAtlas({ data, onOpenImage, selectedId, initialSelect
                   onMouseEnter={()=>setHovered(n.id)} onMouseLeave={()=>setHovered(null)}>
                   <path className="atlas-complete-edge" d={path}/>
                   {desktop&&<path className="atlas-edge-hit" d={path} aria-hidden="true"/>}
-                  {caption&&<text className="atlas-radial-relation" dominantBaseline="central" x={caption.x} y={caption.y} aria-hidden="true" textAnchor="middle">{n.relation}</text>}
+                  <text className="atlas-radial-relation" dominantBaseline="central" x={caption.x} y={caption.y} aria-hidden="true" textAnchor="middle">{n.relation}</text>
                 </g>;
               })}
               <g className="atlas-core-portrait atlas-orbit-star" data-node-tier="1" transform={portraitTransform(620,205,centerPortraitScale(selected?.id))}>

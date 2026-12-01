@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 import React from 'react';
+import { atlasRings, orbitCoordinates } from '../src/components/relationHierarchy.mjs';
 import {renderToStaticMarkup} from 'react-dom/server';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const require=createRequire(resolve(root,'package.json'));
@@ -330,7 +331,7 @@ test('a desktop link opens only on a short release on the same link',()=>{
   assert.equal(state[3].id,'stille');
  });
 });
-test('restoring a node after pointer dismissal keeps its tooltip closed while keyboard dismissal previews it',()=>{
+test('restoring a node after pointer dismissal clears its edge highlight while keyboard dismissal previews it',()=>{
  for(const detail of [1,0])atlasFocusHarness(({render,state,find})=>{
   state[9]=true;
   const node=()=>find(render(),el=>el.props['data-relation-id']==='stille');
@@ -339,7 +340,8 @@ test('restoring a node after pointer dismissal keeps its tooltip closed while ke
   node().props.onClick({type:'click',detail:1,currentTarget:opener});
   find(render(),el=>el.props['aria-label']==='关闭关系详情').props.onClick({type:'click',detail});
   assert.ok(restored);assert.equal(state[3],null);
-  assert.equal(find(render(),el=>el.props.svgRef&&el.props.node)?.props.node.id,detail===0?'stille':undefined);
+  const edge=find(render(),el=>el.props['data-edge-id']==='stille');
+  assert.equal(edge.props.className.includes('is-active'),detail===0);
  });
 });
 
@@ -467,24 +469,47 @@ test('a hovered link previews its own record without switching the open folio',(
   state[9]=true;
   const node=id=>find(render(),el=>el.props['data-relation-id']===id);
   const edge=id=>find(render(),el=>el.props['data-edge-id']===id);
-  const preview=()=>find(render(),el=>el.props.svgRef&&el.props.node);
+  const active=id=>edge(id).props.className.includes('is-active');
+  const caption=id=>find(edge(id),el=>el.type==='text').props.children;
   node('stille').props.onClick({currentTarget:{},type:'click',detail:1});
+  assert.ok(active('stille'));
   edge('arnold-heim').props.onMouseEnter();
-  assert.equal(preview().props.node.id,'arnold-heim');
+  assert.ok(active('arnold-heim'));
+  assert.equal(caption('arnold-heim'),'考察领队');
   assert.equal(state[3].id,'stille');
   edge('arnold-heim').props.onMouseLeave();
-  assert.ok(!preview());
+  assert.ok(active('stille'));
   node('xu-kaili').props.onFocus();
-  assert.equal(preview().props.node.relationHint,node('xu-kaili').props['aria-description']);
-  const tooltip=renderToStaticMarkup(preview());
-  state[9]=false;
-  const caption=find(edge('xu-kaili'),el=>el.type==='text').props.children;
-  assert.equal(caption,'获荐主编');
-  assert.ok(tooltip.includes('>'+caption+'</span>'),'wide tooltip and narrow edge show the same short label');
-  state[9]=true;
+  assert.ok(active('xu-kaili'));
+  assert.equal(caption('xu-kaili'),'获荐主编');
+  assert.match(node('xu-kaili').props['aria-description'],/李承三推荐徐开礼/);
   node('xu-kaili').props.onBlur();
-  assert.ok(!preview());
+  assert.ok(active('stille'));
   assert.equal(state[3].id,'stille');
+ });
+});
+
+test('each relationship word sits on its own spoke inside the people ring in every atlas layout',()=>{
+ atlasFocusHarness(({render,state,find})=>{
+  for(const layout of ['full','desktop','wide','compact','wideDetail']){
+   state[9]=layout!=='full';
+   state[11]=layout==='wide'||layout==='wideDetail';
+   state[3]=['compact','wideDetail'].includes(layout)?archiveData.graph.nodes[0]:null;
+   const tree=render(), {rx,ry}=atlasRings(layout).people;
+   for(const node of archiveData.graph.nodes){
+    const edge=find(tree,el=>el.props['data-edge-id']===node.id);
+    const caption=find(edge,el=>el.type==='text');
+    const {x,y,children}=caption.props;
+    assert.equal(children,node.relation);
+    const [endX,endY]=find(edge,el=>el.type==='path').props.d.split('L')[1].split(' ').map(Number);
+    const spokeX=620+(y-205)*(endX-620)/(endY-205);
+    assert.ok(Math.abs(x-spokeX)<=children.length*8,node.id+' spans its spoke');
+    for(const dx of [-1,1])for(const dy of [-1,1]){
+     const [u,v]=orbitCoordinates(x+dx*(8*children.length+4),y+dy*14,true);
+     assert.ok(((u-620)/rx)**2+((v-205)/ry)**2<1,layout+' '+node.id);
+    }
+   }
+  }
  });
 });
 
