@@ -11,7 +11,7 @@ npm run build
 node scripts/build-standalone.mjs
 ```
 
-公开预览：`previews/experiment-2/`；源代码：`experiments/experiment-2/`。原矿色预览原样另存于 `previews/experiment-2-mineral/`。单文件输出：`../李承三-实验2-星河学脉.html`。
+线上预览位于 `previews/experiment-2-museum/`，源码位于 `experiments/experiment-2-museum/`。单文件输出：`../李承三-实验2-星河学脉.html`。
 
 Galaxy 的原始 shader 保留；默认静止一帧，关闭穿越、闪烁、旋转、交互扰动。手机与减少动态模式不创建 Galaxy canvas；无 WebGL 时使用同一 shader 原生离屏生成的静态 WebP。旧首页的真实 Grainient 和小面积 GlassSurface 维持原样。
 
