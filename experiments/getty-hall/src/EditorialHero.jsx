@@ -66,34 +66,41 @@ export default function EditorialHero({ chapter, english, reading, onOpen, child
     function paint() {
       frame = 0;
       if (!near) return;
+      const reduced = preference.matches;
+      const distance = -block.getBoundingClientRect().top;
+      const start = marker?.offsetTop;
+      const length = marker?.offsetHeight;
+      const inHold = timeline && !reduced && length > 0 && distance >= start && distance <= start + length;
+      if (timeline && !reduced && length > 0) {
+        const travel = clamp((distance - start) / length);
+        if (lastTravel !== travel) {
+          lastTravel = travel;
+          scene.style.setProperty('--lc-scene-travel', String(travel));
+          scene.dispatchEvent(new CustomEvent('li-scene-travel', {detail:{progress:travel}}));
+        }
+      }
+      // Between the reveal and the exit only the years move. Leave the
+      // stationary chapter sheet and its full-screen frame alone.
+      if (inHold && fullScene) return;
       const height = stage.offsetHeight;
       if (!height) return;
       const top = paper.getBoundingClientRect().top;
       const imageBounds = imageWindow.current.getBoundingClientRect();
       const imagePass = clamp((height-imageBounds.top)/(height+imageBounds.height));
-      const reduced = preference.matches;
       const entrance = clamp((height - top) / height);
-      const distance = -block.getBoundingClientRect().top;
       let exit = reduced ? 0 : clamp(1.5 - top / height);
       let arrival = reduced ? 1 : clamp(distance / height);
-      if (marker && !reduced) {
-        const start = marker.offsetTop, length = marker.offsetHeight;
+      if (timeline && fullScene !== inHold) {
+        fullScene = inHold;
+        stage.toggleAttribute('data-full-scene', inHold);
+      }
+      if (marker && !reduced && start > 0 && length > 0) {
         const entry = clamp((distance / start - .20) / .80);
         arrival = entry * entry * (3 - 2 * entry);
         exit = clamp((distance - start - length) / height);
-        const travel = clamp((distance - start) / length);
         stage.style.setProperty('--lc-scene-inset', (40 * (1 - arrival)).toFixed(3) + '%');
         stage.style.setProperty('--lc-scene-scale', (1 - .25 * (1 - arrival) - .30 * exit).toFixed(5));
         stage.style.setProperty('--lc-scene-opacity', (1 - .40 * (1 - arrival) - .80 * exit).toFixed(4));
-        if (timeline && fullScene !== (arrival === 1 && exit === 0)) {
-          fullScene = arrival === 1 && exit === 0;
-          stage.toggleAttribute('data-full-scene', fullScene);
-        }
-        if (timeline && lastTravel !== travel) {
-          lastTravel = travel;
-          scene.style.setProperty('--lc-scene-travel', String(travel));
-          scene.dispatchEvent(new CustomEvent('li-scene-travel', {detail:{progress:travel}}));
-        }
       }
       // The original lettering travels from the bottom edge to 70vh above the top.
       const stretch = clamp((height - top) / (1.7 * height));

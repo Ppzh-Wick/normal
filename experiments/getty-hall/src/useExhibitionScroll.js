@@ -28,11 +28,14 @@ export default function useExhibitionScroll(enabled) {
       if (dialog) dialog.setAttribute('data-lenis-prevent', '');
       // Seek the classroom film from native wheel travel, including when the
       // pointer is over the fixed header. A Lenis easing tail would keep it moving.
-      const bounds = classroom?.getBoundingClientRect();
-      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1);
+      // Lenis 1.0.19 treats every delta as pixels. Let the browser (or the
+      // iframe wheel bridge) apply line and page units at their actual size.
+      const pixelWheel = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
+      const bounds = pixelWheel && classroom?.getBoundingClientRect();
+      const delta = event.deltaY;
       // A single large gesture can cross the section boundary from either side.
-      const direct = bounds && bounds.top < window.innerHeight + Math.max(0, delta)
-        && bounds.bottom > Math.min(0, delta);
+      const direct = !pixelWheel || (bounds && bounds.top < window.innerHeight + Math.max(0, delta)
+        && bounds.bottom > Math.min(0, delta));
       if (direct && scroll.isScrolling) synchronize();
       scroll.options.smoothWheel = !direct;
       if (!frame) scroll.time = performance.now();

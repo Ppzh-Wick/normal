@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import './life-timeline.css';
 
 const root = import.meta.env.BASE_URL + 'life-timeline/';
-const version = '?v=timeline-2';
+const version = '?v=timeline-3';
 const edition = root + 'unsupported.html' + version + '#life';
 
 function ReadingTimeline({english}) {
@@ -28,12 +28,31 @@ function ReadingTimeline({english}) {
 function LiveTimeline({english, sound, blocked, onSoundChange}) {
   const host = useRef(null), frame = useRef(null), progress = useRef(0);
   const [mounted, setMounted] = useState(false), [visible, setVisible] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [loadState, setLoadState] = useState('loading'), [attempt, setAttempt] = useState(0);
   const [covered, setCovered] = useState(false), [interaction, setInteraction] = useState('passive');
   const [hidden, setHidden] = useState(document.hidden);
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const active = visible && !hidden && !covered && !blocked;
   const audible = sound && active;
+  const ready = loadState === 'ready';
+
+  function unavailable() {
+    setInteraction('passive');
+    setLoadState('failed');
+  }
+
+  function checkFrame(event) {
+    // Browsers fire load even for an iframe error page. The bridge installs
+    // this hook synchronously, before either the 3D scene or the reader is ready.
+    if (!event.currentTarget.contentDocument?.defaultView?.liExhibitionFollowsHost) unavailable();
+  }
+
+  function retry() {
+    host.current?.focus({preventScroll:true});
+    setInteraction('passive');
+    setLoadState('loading');
+    setAttempt(current => current + 1);
+  }
 
   function send(type, value) {
     frame.current?.contentWindow?.postMessage({source:'li-exhibition', type, value}, location.origin);
@@ -49,7 +68,7 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
     }, {rootMargin:'3200px 0px'});
     const visibility = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
     const updateVisibility = () => setHidden(document.hidden);
-    const motion = () => { setReduced(preference.matches); setReady(false); setInteraction('passive'); };
+    const motion = () => { setReduced(preference.matches); setLoadState('loading'); setInteraction('passive'); };
     const initialTravel = node.style.getPropertyValue('--lc-scene-travel');
     if (initialTravel) progress.current = Number(initialTravel);
     function travel(event) {
@@ -76,6 +95,13 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!mounted || loadState !== 'loading') return;
+    // Slow connections can keep initializing while the visitor chooses how to continue.
+    const timer = window.setTimeout(() => setLoadState(state => state === 'loading' ? 'slow' : state), 12000);
+    return () => window.clearTimeout(timer);
+  }, [mounted, loadState, attempt, reduced]);
+
   useEffect(() => { send('audio', audible); }, [audible]);
   useEffect(() => { send('active', active); }, [active]);
   useEffect(() => {
@@ -97,11 +123,12 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
       const {type, value} = event.data;
       const node = host.current;
       if (type === 'ready') {
-        frame.current.dataset.ready = 'true';
-        setReady(true);
+        setLoadState('ready');
         send('active', active);
         send('travel', progress.current);
         send('audio', audible);
+      } else if (type === 'unavailable') {
+        unavailable();
       } else if (type === 'wheel') {
         // Carry wheel units and momentum into the exhibition's existing scroll handler.
         const wheel = new WheelEvent('wheel', {...value, bubbles:true, cancelable:true});
@@ -134,13 +161,21 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
   return <section ref={host} id="life-timeline" className="lt-wall li-film" tabIndex={-1}
     aria-label={english ? 'Life timeline' : '生平时间线'}>
     {mounted && <>
-      <iframe key={reduced ? 'reading' : 'scene'} className="lt-frame" ref={frame}
+      {loadState !== 'failed' && <iframe key={(reduced ? 'reading' : 'scene') + attempt} className="lt-frame" ref={frame}
         title={english ? 'Li Chengsan’s interactive timeline, in Chinese' : '李承三生平时间线'}
         src={reduced ? edition : root + 'index.html' + version} data-audible={audible} data-active={active}
-        tabIndex={ready ? undefined : -1}/>
+        data-ready={ready || undefined} onLoad={checkFrame} tabIndex={ready ? undefined : -1}/>}
       <div className={'lt-loading' + (ready ? ' lt-loaded' : '')} aria-hidden={ready || undefined}>
         <img src={root + 'media/opening-preview.webp'} alt="" decoding="async"/>
-        {!ready && <span role="status">{english ? 'Loading the timeline…' : '正在载入时间线…'}</span>}
+        {!ready && <div className="lt-load-status">
+          <span role="status">{loadState === 'failed'
+            ? (english ? 'The timeline could not load.' : '时间线未能载入。')
+            : (english ? 'Loading the timeline…' : '正在载入时间线…')}</span>
+          {(loadState === 'slow' || loadState === 'failed') && <div className="lt-load-actions">
+            <button type="button" onClick={retry}>{english ? 'Retry' : '重新载入'}</button>
+            <a href={edition}>{english ? 'Read by year in Chinese' : '按年份阅读'}</a>
+          </div>}
+        </div>}
       </div>
     </>}
     {interaction === 'wall' && <button type="button" className="lt-return" onClick={() => send('return')}>

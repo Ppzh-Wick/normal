@@ -32,11 +32,34 @@
       .FXScroll > [data-scene-route="work"] ~ [data-scene-route] { display: none; }
     </style>
     <link rel="preload" as="script" href="assets/js/app.1795632580760.js?v=timeline-2">
-    <script src="exhibition-bridge.js?v=timeline-2"></script>
-    <script>!function(){window._ENV_='production';window._CMS_="%CMS%";var yearRoute=location.hash.match(/^#!\/work\/(\d{4}(?:-\d{4})?)$/);window._UNSUPPORTED_PAGE_="unsupported.html?v=timeline-2"+(yearRoute?"#y"+yearRoute[1]:"#life");try{eval("let obj = {}; obj?.prop")}catch(e){window.location.replace(window._UNSUPPORTED_PAGE_);return}window._CACHE_="1795632580760",window.UIL_STATIC_PATH="assets/data/uil.1795632580760.json?v=timeline-2";var s=document.createElement("script");s.src="assets/js/app."+window._CACHE_+".js?v=timeline-2",s.async=!0,document.head.appendChild(s)}();</script>
+    <script src="exhibition-bridge.js?v=timeline-3"></script>
+    <script>
+    (function () {
+      window._ENV_ = 'production';
+      window._CMS_ = '%CMS%';
+      var year = location.hash.match(/^#!\/work\/(\d{4}(?:-\d{4})?)$/);
+      window._UNSUPPORTED_PAGE_ = 'unsupported.html?v=timeline-3' + (year ? '#y' + year[1] : '#life');
+      try {
+        eval('({})?.prop');
+      } catch (error) {
+        location.replace(window._UNSUPPORTED_PAGE_);
+        return;
+      }
+      window._CACHE_ = '1795632580760';
+      window.UIL_STATIC_PATH = 'assets/data/uil.1795632580760.json?v=timeline-2';
+      var engine = document.createElement('script');
+      engine.src = 'assets/js/app.' + window._CACHE_ + '.js?v=timeline-2';
+      engine.async = true;
+      engine.onerror = function () {
+        if (parent === window) location.replace(window._UNSUPPORTED_PAGE_);
+        else parent.postMessage({source: 'li-timeline', type: 'unavailable'}, location.origin);
+      };
+      document.head.appendChild(engine);
+    })();
+    </script>
 <script>window.VIDEO_PREVIEWS = {"altai.mp4":"assets/video/archive/altai.mp4","berlin.mp4":"assets/video/archive/berlin.mp4","bogda.mp4":"assets/video/archive/bogda.mp4","dujiangyan.mp4":"assets/video/archive/dujiangyan.mp4","gongga.mp4":"assets/video/archive/gongga.mp4","hailuogou.mp4":"assets/video/archive/hailuogou.mp4","jialing.mp4":"assets/video/archive/jialing.mp4","jialing-cover.mp4":"assets/video/archive/jialing-cover.mp4","jiaozuo.mp4":"assets/video/archive/jiaozuo.mp4","kaifeng.mp4":"assets/video/archive/kaifeng.mp4","kaifeng-school.mp4":"assets/video/archive/kaifeng-school.mp4","longmen-drawing.mp4":"assets/video/archive/longmen-drawing.mp4","luoji.mp4":"assets/video/archive/luoji.mp4","nankai.mp4":"assets/video/archive/nankai.mp4","nanking.mp4":"assets/video/archive/nanking.mp4","p1.mp4":"assets/video/archive/p1.mp4","p10.mp4":"assets/video/archive/p10.mp4","p11.mp4":"assets/video/archive/p11.mp4","p13.mp4":"assets/video/archive/p13.mp4","p14.mp4":"assets/video/archive/p14.mp4","p15.mp4":"assets/video/archive/p15.mp4","p16.mp4":"assets/video/archive/p16.mp4","p17.mp4":"assets/video/archive/p17.mp4","p18.mp4":"assets/video/archive/p18.mp4","p2.mp4":"assets/video/archive/p2.mp4","p21.mp4":"assets/video/archive/p21.mp4","p24.mp4":"assets/video/archive/p24.mp4","p27.mp4":"assets/video/archive/p27.mp4","p30.mp4":"assets/video/archive/p30.mp4","p4.mp4":"assets/video/archive/p4.mp4","p5.mp4":"assets/video/archive/p5.mp4","p6.mp4":"assets/video/archive/p6.mp4","p7.mp4":"assets/video/archive/p7.mp4","p8.mp4":"assets/video/archive/p8.mp4","p9.mp4":"assets/video/archive/p9.mp4","shexian.mp4":"assets/video/archive/shexian.mp4","taiwan-map.mp4":"assets/video/archive/taiwan-map.mp4","terrain-hainan.mp4":"assets/video/archive/terrain-hainan.mp4","terrain-pearl-river.mp4":"assets/video/archive/terrain-pearl-river.mp4","terrain-shexian.mp4":"assets/video/archive/terrain-shexian.mp4","terrain-wuan.mp4":"assets/video/archive/terrain-wuan.mp4","xikang-glacier.mp4":"assets/video/archive/xikang-glacier.mp4","xikang-hailuogou.mp4":"assets/video/archive/xikang-hailuogou.mp4","xikang-title.mp4":"assets/video/archive/xikang-title.mp4","xuebaoding.mp4":"assets/video/archive/xuebaoding.mp4","zizhuyuan.mp4":"assets/video/archive/zizhuyuan.mp4"};</script>
 </head>
 <body>
-    <noscript><p style="font:18px/1.8 system-ui;color:#eee;padding:2rem">李承三生平　<a style="color:inherit" href="unsupported.html?v=1967#life">按年份阅读</a></p></noscript>
+    <noscript><p style="font:18px/1.8 system-ui;color:#eee;padding:2rem">李承三生平　<a style="color:inherit" href="unsupported.html?v=timeline-3#life">按年份阅读</a></p></noscript>
 </body>
 </html>

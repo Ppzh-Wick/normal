@@ -13,9 +13,14 @@
   background:#080a0f; transition:opacity .36s ease-out, visibility 0s;
 }
 .lt-loading img {display:block; width:100%; height:100%; object-fit:cover;}
-.lt-loading span {
+.lt-load-status {
   position:absolute; bottom:5%; inset-inline:0; text-align:center;
   color:#e5edf2; font:500 14px/1.5 var(--ex-sans,sans-serif); text-shadow:0 1px 5px #000;
+}
+.lt-load-actions {display:flex; justify-content:center; gap:1.5em; margin-top:.5em;}
+.lt-load-actions > * {
+  pointer-events:auto; color:inherit; background:#101218e8; border:0; padding:.35em .75em;
+  font:inherit; text-decoration:underline; text-underline-offset:.2em; cursor:pointer;
 }
 .lt-loaded {opacity:0; visibility:hidden; transition-delay:0s,.36s;}
 [data-life-travel] .lc-film-holder[data-full-scene] {clip-path:none;}
