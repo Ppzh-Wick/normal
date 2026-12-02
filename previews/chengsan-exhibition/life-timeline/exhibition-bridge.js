@@ -104,6 +104,11 @@ window.timelineSearch = async (message, current) => {
   if (window.parent === window) return;
   const tell = (type, value) => parent.postMessage({source:'li-timeline', type, value}, location.origin);
   const reading = location.pathname.endsWith('/unsupported.html');
+  // Context loss on the scene canvas does not bubble. A fresh iframe on retry
+  // recreates its GPU resources and receives the current exhibition position.
+  if (!reading) document.addEventListener('webglcontextlost', event => {
+    if (event.target.matches('#Stage canvas')) tell('unavailable');
+  }, true);
   const clamp = value => Math.max(0, Math.min(1, value));
   let area, ready = false, engaged = false, progress = 0;
   let audioAllowed = frameElement?.dataset.audible === 'true', updatingAudio = false;
