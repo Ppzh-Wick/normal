@@ -2,8 +2,8 @@ import React, {useEffect, useRef, useState} from 'react';
 import './life-timeline.css';
 
 const root = import.meta.env.BASE_URL + 'life-timeline/';
-const version = '?v=timeline-3';
-const edition = root + 'unsupported.html' + version + '#life';
+const version = '?v=timeline-4';
+const edition = root + 'unsupported.html?v=timeline-3#life';
 
 function ReadingTimeline({english}) {
   const [records, setRecords] = useState([]);
@@ -60,12 +60,6 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
 
   useEffect(() => {
     const node = host.current, preference = matchMedia('(prefers-reduced-motion: reduce)');
-    const preload = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setMounted(true);
-        preload.disconnect();
-      }
-    }, {rootMargin:'3200px 0px'});
     const visibility = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
     const updateVisibility = () => setHidden(document.hidden);
     const motion = () => { setReduced(preference.matches); setLoadState('loading'); setInteraction('passive'); };
@@ -79,15 +73,13 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
       setCovered(event.detail.covered);
       if (event.detail.covered) send('release');
     }
-    // The chapter track has stable bounds while the reveal clips and scales its iframe.
-    preload.observe(node.closest('[data-life-travel]') || node);
     visibility.observe(node);
     node.addEventListener('li-scene-travel', travel);
     node.addEventListener('li-film-cover', cover);
     document.addEventListener('visibilitychange', updateVisibility);
     preference.addEventListener('change', motion);
     return () => {
-      preload.disconnect(); visibility.disconnect();
+      visibility.disconnect();
       node.removeEventListener('li-scene-travel', travel);
       node.removeEventListener('li-film-cover', cover);
       document.removeEventListener('visibilitychange', updateVisibility);
@@ -96,11 +88,17 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
   }, []);
 
   useEffect(() => {
-    if (!mounted || loadState !== 'loading') return;
-    // Slow connections can keep initializing while the visitor chooses how to continue.
-    const timer = window.setTimeout(() => setLoadState(state => state === 'loading' ? 'slow' : state), 12000);
-    return () => window.clearTimeout(timer);
-  }, [mounted, loadState, attempt, reduced]);
+    if (mounted || !active) return;
+    const node = host.current;
+    // The start of the scroll range enters the viewport as the title uncovers
+    // the middle of the scene. Start the native loader where it can be seen.
+    const range = node.closest('[data-life-travel]')?.querySelector('.lc-scene-hold');
+    const entrance = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setMounted(true);
+    });
+    entrance.observe((!reduced && range) || node);
+    return () => entrance.disconnect();
+  }, [active, mounted, reduced]);
 
   useEffect(() => { send('audio', audible); }, [audible]);
   useEffect(() => { send('active', active); }, [active]);
@@ -165,18 +163,13 @@ function LiveTimeline({english, sound, blocked, onSoundChange}) {
         title={english ? 'Li Chengsan’s interactive timeline, in Chinese' : '李承三生平时间线'}
         src={reduced ? edition : root + 'index.html' + version} data-audible={audible} data-active={active}
         data-ready={ready || undefined} onLoad={checkFrame} tabIndex={ready ? undefined : -1}/>}
-      <div className={'lt-loading' + (ready ? ' lt-loaded' : '')} aria-hidden={ready || undefined}>
-        <img src={root + 'media/opening-preview.webp'} alt="" decoding="async"/>
-        {!ready && <div className="lt-load-status">
-          <span role="status">{loadState === 'failed'
-            ? (english ? 'The timeline could not load.' : '时间线未能载入。')
-            : (english ? 'Loading the timeline…' : '正在载入时间线…')}</span>
-          {(loadState === 'slow' || loadState === 'failed') && <div className="lt-load-actions">
-            <button type="button" onClick={retry}>{english ? 'Retry' : '重新载入'}</button>
-            <a href={edition}>{english ? 'Read by year in Chinese' : '按年份阅读'}</a>
-          </div>}
-        </div>}
-      </div>
+      {loadState === 'failed' && <div className="lt-load-status">
+        <span role="status">{english ? 'The timeline could not load.' : '时间线未能载入。'}</span>
+        <div className="lt-load-actions">
+          <button type="button" onClick={retry}>{english ? 'Retry' : '重新载入'}</button>
+          <a href={edition}>{english ? 'Read by year in Chinese' : '按年份阅读'}</a>
+        </div>
+      </div>}
     </>}
     {interaction === 'wall' && <button type="button" className="lt-return" onClick={() => send('return')}>
       {english ? '[ Back to the exhibition ]' : '[ 返回展览 ]'}
