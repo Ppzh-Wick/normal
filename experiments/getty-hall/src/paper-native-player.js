@@ -69,7 +69,7 @@ export function followNativePaper(section, stage, canvas, video) {
   }
 
   function select(index) {
-    if (index === target) return;
+    if (index === target) return false;
     const now = performance.now();
     const delta = index-target, elapsed = now-lastMove;
     const stride = target < 0 ? 1 : Math.sign(delta) * (elapsed < 100
@@ -78,6 +78,7 @@ export function followNativePaper(section, stage, canvas, video) {
     lastMove = now;
     wanted = [0,1,2,3,-1,4].map(k => index+k*stride).filter(i => i >= 0 && i <= lastPaperSample);
     if (mode !== 'film') source.request(wanted);
+    return true;
   }
 
   function draw(image, index) {
@@ -87,7 +88,7 @@ export function followNativePaper(section, stage, canvas, video) {
     show('detail', index);
   }
 
-  function paint() {
+  function paint(targetChanged) {
     // An endpoint poster is an exact pose. Showing it in the middle of a
     // gesture can make the whole stack appear to collapse in a single tick.
     const poster = target === 0 ? opening : target === lastPaperSample ? end : null;
@@ -100,16 +101,16 @@ export function followNativePaper(section, stage, canvas, video) {
       show('detail', target);
       return;
     }
+    // Only new scroll travel may display an intermediate pose. A decode that
+    // finishes after the visitor stops may supply the exact held pose once.
     if (mode === 'film') {
-      if (decoded >= 0 && (decoded-shown)*(target-shown) > 0 &&
+      if ((targetChanged || decoded === target) && decoded >= 0 && (decoded-shown)*(target-shown) > 0 &&
           Math.abs(decoded-shown) <= Math.abs(target-shown) && !video.seeking && video.readyState >= 2) {
         draw(video, decoded);
       }
       return;
     }
-    // Walk back from the desired pose towards the displayed one. A late
-    // decode can advance the gesture, but can never overshoot or rewind it.
-    const previous = shown < 0 ? 0 : shown;
+    const previous = targetChanged ? Math.max(0, shown) : target;
     const direction = Math.sign(target-previous) || 1;
     for (let i=target; (i-previous)*direction >= 0; i-=direction) {
       if (i === shown) return;
@@ -124,9 +125,9 @@ export function followNativePaper(section, stage, canvas, video) {
     raf = 0;
     const r = section.getBoundingClientRect();
     const progress = Math.max(0,Math.min(1,-r.top / Math.max(1,r.height-stage.clientHeight)));
-    select(Math.round(progress*lastPaperSample));
+    const targetChanged = select(Math.round(progress*lastPaperSample));
     if (mode === 'avc' && avc.state() === 'unavailable') useFilm();
-    paint();
+    paint(targetChanged);
     if (mode === 'film') seekFilm();
   }
 

@@ -2,6 +2,8 @@
 // access units in decode/display order. There are no B pictures.
 const root = import.meta.env.BASE_URL + 'li-paper/avc/';
 const count = 273, groupSize = 8, groups = Math.ceil(count / groupSize);
+// At 48 samples/sec this covers 2.5 seconds of movement in either direction.
+const lookaheadGroups = 15;
 const description = 'AWQANP/hABxnZAA0rLQB4AIfYC1AQ0BQAAADABAAAAYA8YMqAQAGaO4EyyLA/fj4AA==';
 
 function readGroup(buffer, group) {
@@ -202,11 +204,9 @@ export function createPaperAvcFrames(onReady) {
     wanted = next;
     const activeGroups = wanted.map(i => Math.floor(i / groupSize));
     const current = activeGroups[0];
-    // At most 11.34 MB for the whole shot; compressed groups can be warmed
-    // before the section arrives without allocating additional pixel surfaces.
-    const neighbors = Array.from({length:groups}, (_, n) => n)
-      .sort((a, b) => Math.abs(a-current)-Math.abs(b-current) || direction*(b-a));
-    priority = [...new Set([...activeGroups, ...neighbors])];
+    const ahead = Array.from({length:lookaheadGroups}, (_, offset) => current + direction * (offset + 1));
+    priority = [...new Set([...activeGroups, current - direction, ...ahead])]
+      .filter(group => group >= 0 && group < groups);
     if (!initialized) {initialized = true; configure();}
     else pump();
   }

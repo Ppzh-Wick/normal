@@ -38,12 +38,12 @@ export function createPaperPacks(onChange) {
   function focus(index) {
     if (local || urgent || single?.index === index || missedSingles.has(index)) return;
     const controller = new AbortController();
-    urgent = controller;
+    urgent = {index, controller};
     read(Math.floor(index/perPack),index%perPack,1,controller,'high')
       .then(bytes => {if (!controller.signal.aborted) single = {index,bytes};})
       .catch(() => {if (!controller.signal.aborted) missedSingles.add(index);})
       .finally(() => {
-        if (urgent === controller) {urgent = null; onChange(); pump();}
+        if (urgent?.controller === controller) {urgent = null; onChange(); pump();}
       });
   }
 
@@ -94,7 +94,15 @@ export function createPaperPacks(onChange) {
     if (current === id && stride === advance) return;
     const jump = current < 0 || Math.abs(id-current) > 2;
     current=id; stride=advance;
-    if (jump && !blocks.has(id) && !failed.has(id)) focus(index);
+    if (jump) {
+      // Finish nearby seeks while scrubbing, but give a distant jump the
+      // single-frame connection immediately, including on a slow link.
+      if (urgent && urgent.index !== index) {
+        urgent.controller.abort();
+        urgent = null;
+      }
+      if (!blocks.has(id) && !failed.has(id)) focus(index);
+    }
     const dir = Math.sign(step);
     priority = [...new Set([id,id+advance,id+2*advance,id+dir,id+3*advance,id-dir,
       id+4*advance,id+2*dir,id+5*advance,id+6*advance,id+7*advance,id+8*advance])]
@@ -117,7 +125,7 @@ export function createPaperPacks(onChange) {
 
   function release() {
     priority = []; current = -1;
-    urgent?.abort(); urgent = single = null; missedSingles.clear();
+    urgent?.controller.abort(); urgent = single = null; missedSingles.clear();
     for (const controller of requests.values()) controller.abort();
     requests.clear(); blocks.clear(); failed.clear();
   }

@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import './life-timeline.css';
 
 const root = import.meta.env.BASE_URL + 'life-timeline/';
-const version = '?v=timeline-4';
+const version = '?v=timeline-5';
 const edition = root + 'unsupported.html?v=timeline-3#life';
 
 function ReadingTimeline({english}) {

@@ -113,6 +113,8 @@ window.timelineSearch = async (message, current) => {
   let area, ready = false, engaged = false, progress = 0;
   let audioAllowed = frameElement?.dataset.audible === 'true', updatingAudio = false;
   let active = frameElement?.dataset.active !== 'false', suspended = false;
+  let loadTimeLeft = 60000;
+  let activeSince = active && !document.hidden ? performance.now() : null;
   const pausedHere = new Map();
   window.liExhibitionMuted = () => !audioAllowed;
   const extent = () => Math.max(0, (area?.scrollHeight || 0) - (area?.clientHeight || 0));
@@ -128,8 +130,15 @@ window.timelineSearch = async (message, current) => {
     video.pause();
   }
   function syncActivity() {
-    if (reading || !ready) return;
     const pause = !active || document.hidden;
+    if (!ready) {
+      // A tab switch or leaving this chapter pauses the visitor's wait budget.
+      const now = performance.now();
+      if (activeSince !== null) loadTimeLeft -= now - activeSince;
+      activeSince = pause ? null : now;
+      return;
+    }
+    if (reading) return;
     if (pause === suspended) return;
     suspended = pause;
     if (pause) {
@@ -208,11 +217,10 @@ window.timelineSearch = async (message, current) => {
     tell('wheel', {deltaX:event.deltaX, deltaY:event.deltaY, deltaMode:event.deltaMode});
   }, {capture:true, passive:false});
 
-  const start = performance.now();
   function attach() {
     area = reading ? document.scrollingElement : document.querySelector('.FXScroll');
     if (!area || (!reading && (!window.AppState?.get('Global/loadFinished') || !window.CMSData?.workPages?.length))) {
-      if (performance.now()-start < 60000) setTimeout(attach, 150);
+      if (activeSince === null || performance.now() - activeSince < loadTimeLeft) setTimeout(attach, 150);
       else if (!reading) location.replace(window._UNSUPPORTED_PAGE_);
       return;
     }
