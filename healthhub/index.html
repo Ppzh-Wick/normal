@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HealthHub · Trail | Interactive preview</title><meta name="theme-color" content="#0a3028"><meta name="description" content="Try the HealthHub prototype. Check in, track daily habits and see your progress over time.">
+<script>if (matchMedia("(max-width: 860px)").matches) location.replace("./app.html?exhibit=trail")</script>
+<style>
+*{box-sizing:border-box}
+body{overflow:hidden;margin:0;background:#e8ede5;color:#0a2a23;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{height:100svh;display:grid;place-items:center;overflow:hidden}
+.strip{display:flex;gap:44px;width:1400px;align-items:center;justify-content:center;transform:scale(var(--fit,0.7));position:absolute;transform-origin:center center}
+article{position:relative;isolation:isolate;width:436px;height:896px;overflow:hidden;border-radius:75px;filter:drop-shadow(0 22px 15px #1c30211b) drop-shadow(0 3px 2px #1c302119)}
+iframe{position:absolute;width:604px;height:1040px;left:-84px;top:-72px;border:0}
+footer{position:fixed;bottom:12px;right:17px;display:flex;align-items:center;gap:12px}
+a,button{cursor:pointer;font:600 13px system-ui;letter-spacing:-.2px;border:0;background:none;color:#325244;text-decoration:none;padding:8px}
+a{padding:9px 14px;border-radius:24px;color:#fff;background:#103c31}
+button:hover{text-decoration:underline}
+@media(min-width:861px) and (max-width:1090px){footer{bottom:3px}}
+@media(max-width:860px){.strip{gap:0}.strip article:not(:first-child){display:none}footer{left:0;right:0;justify-content:center}}
+</style>
+</head>
+<body>
+<main><div class="strip">
+<article><iframe title="Daily overview" src="./app.html?exhibit=trail"></iframe></article>
+<article><iframe title="Water progress" src="./app.html?exhibit=trail&amp;view=water"></iframe></article>
+<article><iframe title="New habit" src="./app.html?exhibit=trail&amp;view=create"></iframe></article>
+</div></main>
+<footer><button id="save">Save image</button><a href="./app.html?exhibit=trail">Open app</a></footer>
+<script>
+function fit(){
+const compact=innerWidth<=860
+document.documentElement.style.setProperty('--fit',Math.min((innerWidth-(compact?18:70))/(compact?436:1400),(innerHeight-84)/896,1.12))
+document.querySelector('.strip').style.marginTop='-33px'
+}
+fit()
+addEventListener('resize',fit)
+const save=document.getElementById('save');
+async function exportBoard(){
+ const docs=Array.from(document.querySelectorAll('iframe')).map(el=>el.contentDocument)
+ const shots=await Promise.all(docs.map(async doc=>{
+   const clone=doc.querySelector('.phone-device').cloneNode(true);
+   clone.style.transform='none';clone.querySelectorAll('[data-flow-current=false],.mobile-cursor,.keyboard-container').forEach(x=>x.remove())
+   const css=doc.querySelector('style').textContent;
+   for(const input of clone.querySelectorAll('input'))input.setAttribute('value',input.value)
+   const section=document.createElement('div');
+   section.setAttribute('style','position:relative;width:511px;height:968px;')
+   const st=document.createElement('style');st.textContent=css+'*{animation:none!important;transition:none!important}.device-screen *{caret-color:transparent!important}';
+   section.append(st,clone);
+   const content = new XMLSerializer().serializeToString(section);
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1022" height="1936" viewBox="0 0 511 968"><foreignObject width="511" height="968">'+content+'</foreignObject></svg>';
+   const img=new Image();
+   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
+   await img.decode();return img
+ }))
+ const canvas=document.createElement('canvas');canvas.width=3024;canvas.height=2016;
+ const g=canvas.getContext('2d');g.fillStyle='#e8ede5';g.fillRect(0,0,canvas.width,canvas.height)
+ g.shadowColor='rgba(22,52,32,0.18)';g.shadowBlur=44;g.shadowOffsetY=32;
+ shots.forEach((img,i)=>g.drawImage(img,41+960*i,40))
+ const a=document.createElement('a')
+ a.download='HealthHub-Trail-Preview.png';const file=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+ a.href=URL.createObjectURL(file);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),25000)
+}
+save.onclick=async()=>{save.disabled=true;save.textContent='Preparing…';try{await exportBoard();save.textContent='Save image'}catch(e){save.textContent='Try again';console.error(e)}finally{save.disabled=false}}
+</script>
+</body>
+</html>
